@@ -1,0 +1,254 @@
+<?php
+
+namespace App\Http\Controllers\Siswa;
+
+use App\Http\Controllers\Controller;
+use App\Models\Quiz;
+use App\Models\QuizAttempt;
+use App\Models\StudentAnswer;
+use App\Services\FisherYatesService;
+use App\Services\QuizGradingService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class QuizController extends Controller
+{
+    public function __construct(
+        protected FisherYatesService $fisherYatesService,
+        protected QuizGradingService $gradingService
+    ) {}
+
+    /**
+     * Halaman instruksi & konfirmasi kuis sebelum siswa memulai
+     */
+    public function show(Quiz $quiz): View|RedirectResponse
+    {
+        $this->authorizeAccess($quiz);
+
+        $student = Auth::user();
+        $existingAttempt = QuizAttempt::where('quiz_id', $quiz->id)
+            ->where('student_id', $student->id)
+            ->first();
+
+        if ($existingAttempt && $existingAttempt->isSubmitted()) {
+            return redirect()->route('siswa.attempts.result', $existingAttempt);
+        }
+
+        return view('siswa.quiz.show', compact('quiz', 'existingAttempt'));
+    }
+
+    /**
+     * Memulai kuis baru: inisialisasi attempt dan acak Fisher-Yates
+     */
+    public function start(Quiz $quiz): RedirectResponse
+    {
+        $this->authorizeAccess($quiz);
+
+        $student = Auth::user();
+
+        // Cek jika sudah pernah ada attempt
+        $attempt = QuizAttempt::where('quiz_id', $quiz->id)
+            ->where('student_id', $student->id)
+            ->first();
+
+        if ($attempt) {
+            if ($attempt->isSubmitted()) {
+                return redirect()->route('siswa.attempts.result', $attempt)
+                    ->with('error', 'Anda sudah mengumpulkan kuis ini dan tidak dapat mengulang.');
+            }
+
+            // Jika masih in_progress, lanjutkan attempt yang sama
+            return redirect()->route('siswa.attempts.take', $attempt);
+        }
+
+        // Buat attempt baru
+        $attempt = QuizAttempt::create([
+            'quiz_id'        => $quiz->id,
+            'student_id'     => $student->id,
+            'attempt_number' => 1,
+            'started_at'     => Carbon::now(),
+            'status'         => 'in_progress',
+        ]);
+
+        // Inisialisasi urutan soal acak Fisher-Yates (PRD Bagian 6.1 & FR-07)
+        $this->fisherYatesService->initializeAttemptQuestions($attempt);
+
+        return redirect()->route('siswa.attempts.take', $attempt);
+    }
+
+    /**
+     * Halaman lembar pengerjaan kuis (distraction-free UI, timer, navigasi soal)
+     */
+    public function take(QuizAttempt $attempt): View|RedirectResponse
+    {
+        $this->authorizeAttempt($attempt);
+
+        if ($attempt->isSubmitted()) {
+            return redirect()->route('siswa.attempts.result', $attempt);
+        }
+
+        // Periksa apakah waktu pengerjaan telah habis
+        $remainingSeconds = $attempt->remainingSeconds();
+        if ($remainingSeconds <= 0) {
+            $this->finalizeSubmission($attempt);
+            return redirect()->route('siswa.attempts.result', $attempt)
+                ->with('error', 'Waktu ujian telah habis. Jawaban Anda telah dikumpulkan otomatis oleh sistem.');
+        }
+
+        // Ambil urutan soal yang sudah diacak Fisher-Yates untuk attempt ini
+        $attemptQuestions = $attempt->attemptQuestions()
+            ->with(['question.options'])
+            ->orderBy('display_order', 'asc')
+            ->get();
+
+        // Sembunyikan properti is_correct dari objek opsi demi keamanan (PRD Bagian 8 & 15)
+        foreach ($attemptQuestions as $aq) {
+            if ($aq->question && $aq->question->options) {
+                $aq->question->options->makeHidden(['is_correct']);
+            }
+        }
+
+        // Ambil jawaban yang telah disimpan sebelumnya
+        $savedAnswers = $attempt->answers()
+            ->get()
+            ->keyBy('question_id');
+
+        return view('siswa.quiz.take', compact('attempt', 'attemptQuestions', 'savedAnswers', 'remainingSeconds'));
+    }
+
+    /**
+     * Simpan jawaban sementara (Auto-save via AJAX atau Form Submit)
+     */
+    public function saveAnswer(Request $request, QuizAttempt $attempt): JsonResponse|RedirectResponse
+    {
+        $this->authorizeAttempt($attempt);
+
+        if ($attempt->isSubmitted()) {
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => 'Ujian telah dikumpulkan.'], 403);
+            }
+            return redirect()->route('siswa.attempts.result', $attempt);
+        }
+
+        $validated = $request->validate([
+            'question_id'        => ['required', 'exists:questions,id'],
+            'selected_option_id' => ['nullable', 'exists:question_options,id'],
+            'essay_answer'       => ['nullable', 'string'],
+        ]);
+
+        StudentAnswer::updateOrCreate(
+            [
+                'quiz_attempt_id' => $attempt->id,
+                'question_id'     => $validated['question_id'],
+            ],
+            [
+                'selected_option_id' => $validated['selected_option_id'] ?? null,
+                'essay_answer'       => $validated['essay_answer'] ?? null,
+            ]
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Jawaban berhasil disimpan otomatis.',
+            ]);
+        }
+
+        return back()->with('success', 'Jawaban berhasil disimpan.');
+    }
+
+    /**
+     * Submit / Kumpulkan jawaban kuis akhir oleh siswa
+     */
+    public function submit(Request $request, QuizAttempt $attempt): RedirectResponse
+    {
+        $this->authorizeAttempt($attempt);
+
+        if ($attempt->isSubmitted()) {
+            return redirect()->route('siswa.attempts.result', $attempt);
+        }
+
+        $this->finalizeSubmission($attempt);
+
+        return redirect()->route('siswa.attempts.result', $attempt)
+            ->with('success', 'Ujian Anda telah berhasil dikumpulkan!');
+    }
+
+    /**
+     * Halaman hasil pengerjaan kuis siswa
+     */
+    public function result(QuizAttempt $attempt): View
+    {
+        $this->authorizeAttempt($attempt);
+
+        $attempt->load([
+            'quiz.subject',
+            'quiz.teacher',
+            'answers.question',
+            'answers.selectedOption',
+            'answers.essayGrade',
+        ]);
+
+        return view('siswa.quiz.result', compact('attempt'));
+    }
+
+    /**
+     * Proses finalisasi pengumpulan kuis: nilai otomatis PG dan kalkulasi status esai
+     */
+    private function finalizeSubmission(QuizAttempt $attempt): void
+    {
+        $attempt->update([
+            'submitted_at' => Carbon::now(),
+            'status'       => 'submitted',
+        ]);
+
+        // 1. Nilai PG secara otomatis (FR-09 & AC-05)
+        $this->gradingService->gradeMultipleChoice($attempt);
+
+        // 2. Hitung nilai akhir dan atur status (grading_pending vs completed) (FR-11, AC-07, AC-08)
+        $this->gradingService->calculateFinalScore($attempt);
+    }
+
+    /**
+     * Otorisasi kepemilikan attempt siswa
+     */
+    private function authorizeAttempt(QuizAttempt $attempt): void
+    {
+        if (Auth::id() !== $attempt->student_id && Auth::user()->role !== 'admin') {
+            abort(403, 'Akses Ditolak: Anda tidak dapat mengakses lembar ujian siswa lain.');
+        }
+    }
+
+    /**
+     * Validasi kelas siswa dan jadwal akses kuis (FR-06 & AC-03)
+     */
+    private function authorizeAccess(Quiz $quiz): void
+    {
+        $student = Auth::user();
+
+        // 1. Cek apakah siswa terdaftar di kelas sasaran kuis
+        $isEnrolled = $student->classes()->where('classes.id', $quiz->class_id)->exists();
+        if (!$isEnrolled) {
+            abort(403, 'Akses Ditolak: Kuis ini tidak ditujukan untuk kelas Anda.');
+        }
+
+        // 2. Cek status publikasi kuis
+        if ($quiz->status !== 'published') {
+            abort(403, 'Kuis ini belum dibuka atau telah ditutup oleh guru.');
+        }
+
+        // 3. Cek jadwal pengerjaan kuis
+        $now = Carbon::now();
+        if ($now->lt($quiz->start_time)) {
+            abort(403, 'Kuis belum dapat dimulai. Waktu mulai adalah ' . $quiz->start_time->format('d/m/Y H:i') . '.');
+        }
+
+        if ($now->gt($quiz->end_time)) {
+            abort(403, 'Waktu pelaksanaan kuis telah berakhir pada ' . $quiz->end_time->format('d/m/Y H:i') . '.');
+        }
+    }
+}
