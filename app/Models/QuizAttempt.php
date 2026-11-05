@@ -22,6 +22,9 @@ class QuizAttempt extends Model
         'mc_score',
         'essay_score',
         'final_score',
+        'is_in_fullscreen',
+        'violation_count',
+        'last_activity_at',
     ];
 
     protected function casts(): array
@@ -29,9 +32,12 @@ class QuizAttempt extends Model
         return [
             'started_at' => 'datetime',
             'submitted_at' => 'datetime',
+            'last_activity_at' => 'datetime',
             'mc_score' => 'decimal:2',
             'essay_score' => 'decimal:2',
             'final_score' => 'decimal:2',
+            'is_in_fullscreen' => 'boolean',
+            'violation_count' => 'integer',
         ];
     }
 
@@ -53,6 +59,11 @@ class QuizAttempt extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(StudentAnswer::class);
+    }
+
+    public function violations(): HasMany
+    {
+        return $this->hasMany(AttemptViolation::class, 'quiz_attempt_id')->latest('occurred_at');
     }
 
     public function isSubmitted(): bool

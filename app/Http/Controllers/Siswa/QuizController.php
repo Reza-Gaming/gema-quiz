@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Siswa;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttemptViolation;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\StudentAnswer;
@@ -67,11 +68,14 @@ class QuizController extends Controller
 
         // Buat attempt baru
         $attempt = QuizAttempt::create([
-            'quiz_id'        => $quiz->id,
-            'student_id'     => $student->id,
-            'attempt_number' => 1,
-            'started_at'     => Carbon::now(),
-            'status'         => 'in_progress',
+            'quiz_id'          => $quiz->id,
+            'student_id'       => $student->id,
+            'attempt_number'   => 1,
+            'started_at'       => Carbon::now(),
+            'status'           => 'in_progress',
+            'is_in_fullscreen' => true,
+            'violation_count'  => 0,
+            'last_activity_at' => Carbon::now(),
         ]);
 
         // Inisialisasi urutan soal acak Fisher-Yates (PRD Bagian 6.1 & FR-07)
@@ -151,6 +155,8 @@ class QuizController extends Controller
             ]
         );
 
+        $attempt->update(['last_activity_at' => Carbon::now()]);
+
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -159,6 +165,71 @@ class QuizController extends Controller
         }
 
         return back()->with('success', 'Jawaban berhasil disimpan.');
+    }
+
+    /**
+     * Catat pelanggaran siswa (keluar fullscreen atau pindah tab)
+     */
+    public function logViolation(Request $request, QuizAttempt $attempt): JsonResponse
+    {
+        $this->authorizeAttempt($attempt);
+
+        if ($attempt->isSubmitted()) {
+            return response()->json(['success' => false, 'message' => 'Ujian telah dikumpulkan.'], 403);
+        }
+
+        $validated = $request->validate([
+            'violation_type' => ['required', 'string', 'max:50'],
+            'description'    => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $attempt->increment('violation_count');
+        $attempt->update([
+            'is_in_fullscreen' => false,
+            'last_activity_at' => Carbon::now(),
+        ]);
+
+        AttemptViolation::create([
+            'quiz_attempt_id' => $attempt->id,
+            'violation_type'  => $validated['violation_type'],
+            'description'     => $validated['description'] ?? 'Keluar dari mode fullscreen',
+            'occurred_at'     => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'success'          => true,
+            'violation_count'  => $attempt->violation_count,
+            'is_in_fullscreen' => false,
+            'message'          => 'Pelanggaran keluar fullscreen telah dicatat dan dilaporkan.',
+        ]);
+    }
+
+    /**
+     * Heartbeat / Ping berkala untuk mendeteksi status live siswa
+     */
+    public function heartbeat(Request $request, QuizAttempt $attempt): JsonResponse
+    {
+        $this->authorizeAttempt($attempt);
+
+        if ($attempt->isSubmitted()) {
+            return response()->json(['success' => false, 'submitted' => true]);
+        }
+
+        $inFullscreen = $request->has('is_in_fullscreen')
+            ? $request->boolean('is_in_fullscreen')
+            : $attempt->is_in_fullscreen;
+
+        $attempt->update([
+            'is_in_fullscreen' => $inFullscreen,
+            'last_activity_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'success'           => true,
+            'is_in_fullscreen'  => $attempt->is_in_fullscreen,
+            'violation_count'   => $attempt->violation_count,
+            'remaining_seconds' => $attempt->remainingSeconds(),
+        ]);
     }
 
     /**
@@ -252,3 +323,4 @@ class QuizController extends Controller
         }
     }
 }
+

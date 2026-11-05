@@ -64,3 +64,4 @@ class SubjectController extends Controller
             ->with('success', "Mata pelajaran {$subjectName} berhasil dihapus.");
     }
 }
+

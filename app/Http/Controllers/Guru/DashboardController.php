@@ -40,3 +40,4 @@ class DashboardController extends Controller
         return view('guru.dashboard', compact('stats', 'quizzes', 'pendingGradingAttempts'));
     }
 }
+

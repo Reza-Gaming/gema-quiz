@@ -1,7 +1,7 @@
 @extends('layouts.quiz', ['title' => 'Ujian Berlangsung: ' . $attempt->quiz->title])
 
 @section('content')
-<div x-data="quizExamApp()" x-init="initTimer()" class="min-h-screen flex flex-col">
+<div x-data="quizExamApp()" x-init="initApp()" class="min-h-screen flex flex-col relative">
 
     <!-- Top Sticky Exam Bar -->
     <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
@@ -22,8 +22,15 @@
                     </div>
                 </div>
 
-                <!-- Center/Right: Timer & Status & Submit -->
+                <!-- Center/Right: Fullscreen Badge, Timer & Status & Submit -->
                 <div class="flex items-center space-x-3 sm:space-x-5">
+                    <!-- Fullscreen Indicator Status -->
+                    <div class="hidden md:flex items-center space-x-1.5 px-3 py-1 rounded-xl text-xs font-semibold"
+                         :class="isInFullscreen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800' : 'bg-rose-950/80 text-rose-300 border border-rose-800 animate-pulse'">
+                        <span class="w-2 h-2 rounded-full" :class="isInFullscreen ? 'bg-emerald-400' : 'bg-rose-500'"></span>
+                        <span x-text="isInFullscreen ? 'Fullscreen Aktif' : 'Fullscreen Mati!'"></span>
+                    </div>
+
                     <!-- Autosave Indicator -->
                     <div class="hidden sm:flex items-center space-x-1.5 text-xs text-slate-400">
                         <span class="w-2 h-2 rounded-full" :class="saveStatus === 'saved' ? 'bg-emerald-400' : (saveStatus === 'saving' ? 'bg-amber-400 animate-pulse' : 'bg-rose-400')"></span>
@@ -173,6 +180,12 @@
                     </div>
                 </div>
 
+                <!-- Violation Counter Badge -->
+                <div x-show="violationCount > 0" class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800">
+                    <span class="font-bold block">Peringatan Terdeteksi:</span>
+                    <span>Anda telah keluar fullscreen <strong x-text="violationCount"></strong> kali. Semua aktivitas ini dilaporkan ke Guru.</span>
+                </div>
+
                 <div class="pt-2">
                     <button type="button" @click="showConfirmModal = true" class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl shadow-sm transition">
                         Kumpulkan Ujian
@@ -182,7 +195,70 @@
         </div>
     </div>
 
-    <!-- Confirm Submit Modal -->
+    <!-- 1. INITIAL FULLSCREEN ENTRANCE MODAL -->
+    <div x-show="!hasEnteredFullscreenOnce" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl text-center space-y-6">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto shadow-inner">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+            </div>
+
+            <div>
+                <h2 class="text-2xl font-bold text-slate-800">Ujian Wajib Mode Layar Penuh</h2>
+                <p class="text-xs text-slate-500 mt-2 leading-relaxed">
+                    Sesuai peraturan evaluasi SMKS GEMA BANGSA, Anda diwajibkan mengaktifkan mode layar penuh (<strong>Fullscreen</strong>) selama ujian berlangsung.
+                </p>
+            </div>
+
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-left text-xs text-amber-900 space-y-2">
+                <div class="font-bold flex items-center space-x-1.5 text-amber-950">
+                    <svg class="w-4 h-4 text-amber-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                    <span>Sistem Pengawasan Terhubung Langsung (Live)</span>
+                </div>
+                <p class="text-[11px] text-amber-800/90 leading-normal">
+                    Jika Anda keluar dari layar penuh, membuka tab lain, atau meminimalkan browser, sistem akan langsung <strong>merekam pelanggaran dan mengirim notifikasi real-time ke layar pengawas Guru</strong>.
+                </p>
+            </div>
+
+            <button type="button"
+                    @click="requestFullscreenMode()"
+                    class="w-full py-3.5 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-lg hover:shadow-xl text-sm transition transform hover:-translate-y-0.5 flex items-center justify-center space-x-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                <span>Aktifkan Fullscreen & Mulai Ujian</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. FULLSCREEN EXIT WARNING BLOCKING OVERLAY -->
+    <div x-show="hasEnteredFullscreenOnce && !isInFullscreen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-rose-950/90 backdrop-blur-md">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl text-center space-y-6 border-4 border-rose-500 animate-bounce-short">
+            <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-inner">
+                <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+
+            <div>
+                <span class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-100 text-rose-800 mb-2">
+                    Pelanggaran Terdeteksi
+                </span>
+                <h2 class="text-2xl font-black text-rose-600">Anda Keluar Dari Mode Layar Penuh!</h2>
+                <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+                    Sistem telah mencatat aktivitas ini dan <strong>melaporkannya langsung kepada Guru pengawas secara live</strong>.
+                </p>
+            </div>
+
+            <div class="bg-rose-50 p-3 rounded-2xl border border-rose-200 text-xs text-rose-900 font-semibold">
+                Total Pelanggaran: <span class="text-rose-700 font-extrabold text-sm" x-text="violationCount"></span> Kali
+            </div>
+
+            <button type="button"
+                    @click="requestFullscreenMode()"
+                    class="w-full py-3.5 px-6 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-2xl shadow-lg hover:shadow-xl text-sm transition transform hover:-translate-y-0.5 flex items-center justify-center space-x-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                <span>Kembali Masuk Mode Fullscreen</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. CONFIRM SUBMIT MODAL -->
     <div x-show="showConfirmModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <h3 class="text-lg font-bold text-slate-800">Konfirmasi Pengumpulan Ujian</h3>
@@ -224,6 +300,10 @@ function quizExamApp() {
         currentIndex: 0,
         showConfirmModal: false,
         saveStatus: 'saved', // 'saved', 'saving', 'error'
+        isInFullscreen: false,
+        hasEnteredFullscreenOnce: false,
+        violationCount: {{ $attempt->violation_count ?? 0 }},
+
         questions: [
             @foreach($attemptQuestions as $aq)
             {
@@ -244,6 +324,7 @@ function quizExamApp() {
             },
             @endforeach
         ],
+
         answers: {
             @foreach($attemptQuestions as $aq)
             {{ $aq->question_id }}: {
@@ -253,16 +334,136 @@ function quizExamApp() {
             @endforeach
         },
 
+        initApp() {
+            this.initTimer();
+            this.setupFullscreenListeners();
+            this.setupHeartbeat();
+        },
+
         initTimer() {
             const timerInterval = setInterval(() => {
                 if (this.remainingSeconds > 0) {
                     this.remainingSeconds--;
                 } else {
                     clearInterval(timerInterval);
-                    // Waktu habis -> Auto submit form
                     document.getElementById('submitExamForm').submit();
                 }
             }, 1000);
+        },
+
+        setupFullscreenListeners() {
+            // Cek kondisi fullscreen saat awal render
+            if (document.fullscreenElement) {
+                this.isInFullscreen = true;
+                this.hasEnteredFullscreenOnce = true;
+            }
+
+            // Tangani event fullscreenchange (termasuk tombol ESC atau F11)
+            document.addEventListener('fullscreenchange', () => {
+                const isNowFullscreen = !!document.fullscreenElement;
+                this.isInFullscreen = isNowFullscreen;
+
+                if (!isNowFullscreen && this.hasEnteredFullscreenOnce) {
+                    this.recordViolation('exit_fullscreen', 'Keluar dari mode layar penuh (Fullscreen) pada butir soal nomor ' + (this.currentIndex + 1));
+                    this.playWarningBeep();
+                } else if (isNowFullscreen) {
+                    this.hasEnteredFullscreenOnce = true;
+                    this.sendHeartbeat(true);
+                }
+            });
+
+            // Tangani perpindahan tab atau minimalkan browser (visibilitychange)
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden' && this.hasEnteredFullscreenOnce) {
+                    this.recordViolation('tab_switch', 'Berpindah tab atau membuka aplikasi lain pada butir soal nomor ' + (this.currentIndex + 1));
+                    this.playWarningBeep();
+                }
+            });
+        },
+
+        setupHeartbeat() {
+            // Kirim heartbeat ke server setiap 8 detik agar guru mendeteksi status live
+            setInterval(() => {
+                this.sendHeartbeat(!!document.fullscreenElement);
+            }, 8000);
+        },
+
+        requestFullscreenMode() {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().then(() => {
+                    this.isInFullscreen = true;
+                    this.hasEnteredFullscreenOnce = true;
+                    this.sendHeartbeat(true);
+                }).catch(err => {
+                    alert('Tidak dapat mengaktifkan fullscreen secara otomatis. Pastikan browser Anda mengizinkan mode fullscreen.');
+                });
+            } else if (elem.webkitRequestFullscreen) {
+                elem.webkitRequestFullscreen();
+                this.isInFullscreen = true;
+                this.hasEnteredFullscreenOnce = true;
+                this.sendHeartbeat(true);
+            } else if (elem.msRequestFullscreen) {
+                elem.msRequestFullscreen();
+                this.isInFullscreen = true;
+                this.hasEnteredFullscreenOnce = true;
+                this.sendHeartbeat(true);
+            }
+        },
+
+        async recordViolation(type, description) {
+            this.violationCount++;
+            try {
+                await fetch("{{ route('siswa.attempts.log-violation', $attempt) }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        violation_type: type,
+                        description: description
+                    })
+                });
+            } catch (e) {
+                console.error('Gagal mencatat pelanggaran:', e);
+            }
+        },
+
+        async sendHeartbeat(inFullscreen) {
+            try {
+                await fetch("{{ route('siswa.attempts.heartbeat', $attempt) }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        is_in_fullscreen: inFullscreen
+                    })
+                });
+            } catch (e) {
+                // Background heartbeat silent fail
+            }
+        },
+
+        playWarningBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(440, ctx.currentTime);
+                gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.4);
+            } catch (e) {
+                // AudioContext not allowed or unsupported
+            }
         },
 
         formatTimer(seconds) {

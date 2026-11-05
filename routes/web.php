@@ -79,6 +79,8 @@ Route::middleware(['auth', 'role:guru'])
 
         // Pemeriksaan Lembar Jawaban & Penilaian Esai
         Route::get('/quizzes/{quiz}/attempts', [GuruGradingController::class, 'index'])->name('quizzes.attempts.index');
+        Route::get('/quizzes/{quiz}/live', [GuruGradingController::class, 'liveMonitoring'])->name('quizzes.live');
+        Route::get('/quizzes/{quiz}/live-data', [GuruGradingController::class, 'liveData'])->name('quizzes.live.data');
         Route::get('/attempts/{attempt}/grade', [GuruGradingController::class, 'showGradeForm'])->name('attempts.grade');
         Route::post('/attempts/{attempt}/grade', [GuruGradingController::class, 'saveGrades'])->name('attempts.grade.save');
 
@@ -102,6 +104,8 @@ Route::middleware(['auth', 'role:siswa'])
         // Ruang Pengerjaan Ujian, Auto-save & Submit
         Route::get('/attempts/{attempt}', [SiswaQuizController::class, 'take'])->name('attempts.take');
         Route::post('/attempts/{attempt}/save-answer', [SiswaQuizController::class, 'saveAnswer'])->name('attempts.save-answer');
+        Route::post('/attempts/{attempt}/log-violation', [SiswaQuizController::class, 'logViolation'])->name('attempts.log-violation');
+        Route::post('/attempts/{attempt}/heartbeat', [SiswaQuizController::class, 'heartbeat'])->name('attempts.heartbeat');
         Route::post('/attempts/{attempt}/submit', [SiswaQuizController::class, 'submit'])->name('attempts.submit');
         Route::get('/attempts/{attempt}/result', [SiswaQuizController::class, 'result'])->name('attempts.result');
     });

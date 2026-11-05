@@ -130,3 +130,4 @@ class UserController extends Controller
             ->with('success', "Pengguna {$userName} berhasil dihapus.");
     }
 }
+

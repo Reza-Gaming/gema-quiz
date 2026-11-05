@@ -51,3 +51,4 @@ class QuizReportController extends Controller
         }
     }
 }
+

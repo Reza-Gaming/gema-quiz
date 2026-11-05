@@ -123,3 +123,4 @@ class ClassController extends Controller
         return back()->with('success', "Siswa {$student->name} berhasil dikeluarkan dari kelas.");
     }
 }
+

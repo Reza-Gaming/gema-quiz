@@ -11,6 +11,10 @@
             <p class="text-slate-500 text-sm">Kuis: {{ $quiz->title }} &bull; Kelas {{ $quiz->schoolClass->name }}</p>
         </div>
         <div class="flex items-center space-x-2">
+            <a href="{{ route('guru.quizzes.live', $quiz) }}" class="inline-flex items-center space-x-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-md transition animate-pulse">
+                <span class="w-2 h-2 rounded-full bg-white"></span>
+                <span>Live Monitoring Fullscreen</span>
+            </a>
             <a href="{{ route('guru.quizzes.recap', $quiz) }}" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
                 Lihat Rekap Kelas
             </a>
@@ -24,12 +28,13 @@
                 <thead>
                     <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
                         <th class="py-3.5 px-4">Nama Siswa</th>
-                        <th class="py-3.5 px-4">Mulai</th>
-                        <th class="py-3.5 px-4">Selesai</th>
+                        <th class="py-3.5 px-4">Mulai / Selesai</th>
+                        <th class="py-3.5 px-4">Status Layar Penuh</th>
+                        <th class="py-3.5 px-4">Pelanggaran</th>
                         <th class="py-3.5 px-4">Poin PG</th>
                         <th class="py-3.5 px-4">Poin Esai</th>
                         <th class="py-3.5 px-4">Nilai Akhir</th>
-                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4">Status Ujian</th>
                         <th class="py-3.5 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -41,10 +46,34 @@
                             <div class="text-xs font-normal text-slate-400 font-mono">{{ $att->student->username }}</div>
                         </td>
                         <td class="py-3.5 px-4 text-xs text-slate-600">
-                            {{ $att->started_at->format('d/m/Y H:i') }}
+                            <div>{{ $att->started_at->format('d/m/Y H:i') }}</div>
+                            <div class="text-[11px] text-slate-400">
+                                {{ $att->submitted_at ? $att->submitted_at->format('d/m/Y H:i') : '(Sedang berjalan)' }}
+                            </div>
                         </td>
-                        <td class="py-3.5 px-4 text-xs text-slate-600">
-                            {{ $att->submitted_at ? $att->submitted_at->format('d/m/Y H:i') : '-' }}
+                        <td class="py-3.5 px-4">
+                            @if($att->status === 'in_progress')
+                                @if($att->is_in_fullscreen)
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span> Layar Penuh
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-black bg-rose-100 text-rose-800 animate-pulse">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-rose-600 mr-1.5"></span> Keluar Fullscreen!
+                                    </span>
+                                @endif
+                            @else
+                                <span class="text-xs text-slate-400">Selesai</span>
+                            @endif
+                        </td>
+                        <td class="py-3.5 px-4 text-xs font-bold">
+                            @if($att->violation_count > 0)
+                                <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-extrabold">
+                                    {{ $att->violation_count }}x Keluar
+                                </span>
+                            @else
+                                <span class="text-slate-400 font-normal">0 (Tertib)</span>
+                            @endif
                         </td>
                         <td class="py-3.5 px-4 text-xs font-bold text-slate-700">
                             {{ $att->mc_score !== null ? $att->mc_score . ' / ' . $quiz->weight_mc : '-' }}
@@ -82,7 +111,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="8" class="text-center py-10 text-slate-400 text-sm">
+                        <td colspan="9" class="text-center py-10 text-slate-400 text-sm">
                             Belum ada siswa yang memulai kuis ini.
                         </td>
                     </tr>
