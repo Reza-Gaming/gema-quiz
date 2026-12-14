@@ -1,72 +1,65 @@
 @extends('layouts.app', ['title' => 'Petunjuk Ujian - ' . $quiz->title])
 
 @section('content')
-<div class="max-w-2xl mx-auto space-y-6">
-    <div class="flex items-center justify-between">
-        <a href="{{ route('siswa.dashboard') }}" class="text-xs font-semibold text-slate-500 hover:text-slate-800">
-            &larr; Kembali ke Dashboard
-        </a>
-    </div>
+<div class="mx-auto max-w-2xl space-y-5">
+    <a href="{{ route('siswa.dashboard') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition hover:text-slate-800">
+        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        Kembali ke dashboard
+    </a>
 
-    <!-- Instruction Card -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-        <div class="flex items-center space-x-2 mb-2">
-            <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700 font-mono">
+    <div class="card p-6 sm:p-8">
+        <div class="mb-3 flex flex-wrap items-center gap-2">
+            <span class="rounded-md bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-700">
                 {{ $quiz->subject->code }} &bull; {{ $quiz->subject->name }}
             </span>
-            <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+            <span class="rounded-md border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-800">
                 Kelas {{ $quiz->schoolClass->name }}
             </span>
         </div>
 
-        <h1 class="text-2xl font-bold text-slate-800 leading-tight">
+        <h1 class="text-2xl font-extrabold leading-tight tracking-tight text-slate-900">
             {{ $quiz->title }}
         </h1>
-
-        <p class="text-xs text-slate-500 mt-1">
+        <p class="mt-1 text-xs text-slate-500">
             Pengampu: {{ $quiz->teacher->name }} &bull; SMKS GEMA BANGSA
         </p>
 
-        <!-- Quiz Parameters -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 my-6 p-4 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+        <div class="my-6 grid grid-cols-2 gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-xs sm:grid-cols-3">
             <div>
-                <span class="text-slate-400 block font-semibold uppercase text-[10px]">Durasi Ujian</span>
-                <span class="font-extrabold text-slate-800 text-sm">{{ $quiz->duration_minutes }} Menit</span>
+                <span class="block text-[10px] font-semibold uppercase text-slate-400">Durasi ujian</span>
+                <span class="text-sm font-extrabold text-slate-800">{{ $quiz->duration_minutes }} menit</span>
             </div>
             <div>
-                <span class="text-slate-400 block font-semibold uppercase text-[10px]">Jumlah Soal</span>
-                <span class="font-extrabold text-slate-800 text-sm">{{ $quiz->questions()->count() }} Butir</span>
+                <span class="block text-[10px] font-semibold uppercase text-slate-400">Jumlah soal</span>
+                <span class="text-sm font-extrabold text-slate-800">{{ $quiz->questions()->count() }} butir</span>
             </div>
             <div class="col-span-2 sm:col-span-1">
-                <span class="text-slate-400 block font-semibold uppercase text-[10px]">Bobot Nilai</span>
+                <span class="block text-[10px] font-semibold uppercase text-slate-400">Bobot nilai</span>
                 <span class="font-bold text-slate-700">PG: {{ $quiz->weight_mc }}% | Esai: {{ $quiz->weight_essay }}%</span>
             </div>
         </div>
 
-        <!-- Instructions from Teacher -->
-        <div class="space-y-3 mb-6">
-            <h3 class="font-bold text-slate-800 text-sm">Petunjuk & Peraturan Pengerjaan:</h3>
-            <div class="text-sm text-slate-600 bg-emerald-50/50 p-4 rounded-xl border border-emerald-100 leading-relaxed">
+        <div class="mb-6 space-y-3">
+            <h3 class="text-sm font-bold text-slate-800">Petunjuk & peraturan pengerjaan</h3>
+            <div class="rounded-xl border border-brand-100 bg-brand-50/60 p-4 text-sm leading-relaxed text-slate-600">
                 {!! nl2br(e($quiz->instructions ?: 'Bacalah setiap butir soal dengan teliti. Kerjakan soal dengan jujur dan mandiri.')) !!}
             </div>
 
-            <ul class="list-disc list-inside text-xs text-slate-500 space-y-1.5 pl-1">
-                <li>Urutan soal diacak otomatis menggunakan algoritma <strong>Fisher-Yates</strong> secara unik untuk Anda.</li>
-                <li>Waktu pengerjaan akan mulai berjalan mundur segera setelah Anda menekan tombol di bawah.</li>
-                <li>Jawaban Anda tersimpan otomatis di server per butir soal.</li>
+            <ul class="space-y-1.5 pl-1 text-xs leading-relaxed text-slate-500">
+                <li>Urutan soal diacak otomatis secara unik untuk Anda.</li>
+                <li>Waktu mulai berjalan mundur segera setelah tombol di bawah ditekan.</li>
+                <li>Jawaban tersimpan otomatis di server per butir soal.</li>
                 <li>Pastikan menekan tombol <strong>Kumpulkan Jawaban</strong> sebelum waktu habis.</li>
             </ul>
         </div>
 
-        <!-- Action Button -->
         <form action="{{ route('siswa.quizzes.start', $quiz) }}" method="POST">
             @csrf
-            <button type="submit" class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition text-sm flex items-center justify-center space-x-2">
-                <span>Mulai Mengerjakan Ujian Sekarang</span>
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-brand-800">
+                <span>Mulai mengerjakan ujian sekarang</span>
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
             </button>
         </form>
     </div>
 </div>
 @endsection
-

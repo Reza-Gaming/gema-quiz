@@ -1,176 +1,203 @@
 @extends('layouts.app', ['title' => 'Dashboard Siswa'])
 
 @section('content')
-<div class="space-y-6">
-    <!-- Student Header Profile -->
-    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-            <div class="flex items-center space-x-2">
-                <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-100 text-blue-800">Siswa Aktif</span>
-                @foreach($student->classes as $c)
-                    <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800">Kelas {{ $c->name }}</span>
-                @endforeach
-            </div>
-            <h1 class="text-2xl font-bold text-slate-800 mt-2">Halo, {{ $student->name }}</h1>
-            <p class="text-slate-500 text-xs mt-0.5">NIS: <span class="font-mono font-semibold text-slate-700">{{ $student->username }}</span> &bull; SMKS GEMA BANGSA</p>
-        </div>
-        <div class="text-right hidden sm:block">
-            <span class="text-xs text-slate-400 block font-semibold uppercase">Tahun Pembelajaran</span>
-            <span class="text-sm font-bold text-slate-700">2026 / 2027</span>
-        </div>
-    </div>
+@php
+    $gradedAttempts = $myAttempts->filter(fn ($attempt) => $attempt->final_score !== null);
+    $averageScore = $gradedAttempts->isNotEmpty() ? $gradedAttempts->avg('final_score') : null;
+    $completedAttempts = $myAttempts->filter(fn ($attempt) => $attempt->isSubmitted())->count();
+@endphp
 
-    <!-- Available Quizzes Section -->
-    <div class="space-y-3">
+<div class="space-y-6">
+    <section class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#17664e]">Dashboard siswa</p>
+            <h1 class="mt-1 text-2xl font-bold tracking-tight text-[#143e32] sm:text-[28px]">Halo, {{ $student->name }}!</h1>
+            <p class="mt-1.5 text-xs text-slate-500">
+                Siap mengasah kemampuan?
+                @if($student->classes->isNotEmpty())
+                    <span class="mx-1 text-slate-300">•</span>
+                    {{ $student->classes->pluck('name')->join(', ') }}
+                @endif
+                <span class="mx-1 text-slate-300">•</span>{{ now()->translatedFormat('l, d F Y') }}
+            </p>
+        </div>
+        <span class="text-[10px] font-semibold text-slate-400">NIS {{ $student->username }}</span>
+    </section>
+
+    <section class="hero-banner !rounded-2xl !border-0 !px-6 !py-6 sm:!px-8">
+        <div class="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <span class="inline-flex rounded-md bg-lime-200/20 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-lime-200">Semangat belajar</span>
+                <h2 class="mt-3 text-xl font-bold tracking-tight sm:text-2xl">Sedikit latihan, banyak kemajuan.</h2>
+                <p class="mt-2 max-w-xl text-xs leading-5 text-emerald-50/75">
+                    @if($availableQuizzes->isNotEmpty())
+                        Ada {{ $availableQuizzes->count() }} kuis yang menantimu. Yuk, lanjutkan perjalanan belajarmu.
+                    @else
+                        Terus jaga semangat belajarmu dan cek kembali saat ada kuis baru.
+                    @endif
+                </p>
+            </div>
+            <a href="#kuis-tersedia" class="btn shrink-0 !rounded-lg !bg-lime-200 !px-4 !py-2.5 !text-[11px] !font-bold !text-[#174c3c] hover:!bg-lime-100">
+                Lihat kuis <span aria-hidden="true">→</span>
+            </a>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="stat-card !rounded-xl !p-4">
+            <p class="stat-card-label !normal-case !tracking-normal">Kuis tersedia</p>
+            <p class="stat-card-value !mt-2 !text-[26px] !text-[#174c3c]">{{ $availableQuizzes->count() }}</p>
+            <p class="stat-card-sub !text-[10px]">Siap dikerjakan</p>
+        </div>
+        <div class="stat-card !rounded-xl !p-4">
+            <p class="stat-card-label !normal-case !tracking-normal">Kuis selesai</p>
+            <p class="stat-card-value !mt-2 !text-[26px] !text-[#174c3c]">{{ $completedAttempts }}</p>
+            <p class="stat-card-sub !text-[10px]">Dari seluruh pengerjaan</p>
+        </div>
+        <div class="stat-card !rounded-xl !p-4">
+            <p class="stat-card-label !normal-case !tracking-normal">Rata-rata nilai</p>
+            <p class="stat-card-value !mt-2 !text-[26px] !text-[#174c3c]">{{ $averageScore !== null ? number_format($averageScore, 1, ',', '.') : '—' }}</p>
+            <p class="stat-card-sub !text-[10px]">Dari nilai yang sudah keluar</p>
+        </div>
+        <div class="stat-card !rounded-xl !p-4">
+            <p class="stat-card-label !normal-case !tracking-normal">Kuis mendatang</p>
+            <p class="stat-card-value !mt-2 !text-[26px] !text-[#174c3c]">{{ $upcomingQuizzes->count() }}</p>
+            <p class="stat-card-sub !text-[10px]">Tersedia sesuai jadwal</p>
+        </div>
+    </section>
+
+    <section id="kuis-tersedia" class="space-y-3 scroll-mt-24">
         <div class="flex items-center justify-between">
-            <h2 class="text-lg font-bold text-slate-800 flex items-center space-x-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Kuis Tersedia untuk Kelas Anda</span>
-            </h2>
-            <span class="text-xs text-slate-500 font-medium">{{ $availableQuizzes->count() }} Kuis</span>
+            <div>
+                <h2 class="section-title !text-[15px]">Kuis untukmu</h2>
+                <p class="mt-1 text-[10px] text-slate-400">Pilih kuis yang sedang tersedia untuk kelasmu.</p>
+            </div>
+            <span class="badge badge-green">{{ $availableQuizzes->count() }} tersedia</span>
         </div>
 
         @if($availableQuizzes->isEmpty())
-            <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-400 text-sm">
-                Tidak ada kuis yang sedang aktif saat ini untuk kelas Anda.
+            <div class="card empty-state !rounded-xl">
+                <svg class="h-8 w-8 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a2 2 0 01.707.293l5.414 5.414a2 2 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <p>Tidak ada kuis yang sedang aktif untuk kelas Anda.</p>
             </div>
         @else
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                @foreach($availableQuizzes as $q)
-                @php
-                    $isAttempted = in_array($q->id, $attemptedQuizIds, true);
-                    $myAttempt = $myAttempts->firstWhere('quiz_id', $q->id);
-                @endphp
-                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between hover:shadow-md transition">
-                    <div>
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 font-mono">
-                                {{ $q->subject->code }}
-                            </span>
-                            <span class="text-[11px] font-semibold text-slate-400">
-                                {{ $q->questions_count }} Soal
-                            </span>
-                        </div>
-
-                        <h3 class="font-bold text-slate-800 text-base leading-snug">
-                            {{ $q->title }}
-                        </h3>
-
-                        <p class="text-xs text-slate-500 mt-1">
-                            Guru: {{ $q->teacher->name }}
-                        </p>
-
-                        <div class="mt-4 pt-3 border-t border-slate-100 space-y-1 text-xs text-slate-600">
-                            <div class="flex items-center justify-between">
-                                <span class="text-slate-400">Durasi:</span>
-                                <span class="font-bold text-slate-700">{{ $q->duration_minutes }} Menit</span>
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                @foreach($availableQuizzes as $quiz)
+                    @php
+                        $myAttempt = $myAttempts->firstWhere('quiz_id', $quiz->id);
+                    @endphp
+                    <article class="card flex flex-col justify-between !rounded-xl !p-4 transition hover:-translate-y-0.5 hover:shadow-md">
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="rounded-md bg-[#edf4eb] px-2 py-1 text-[9px] font-semibold text-[#17664e]">{{ $quiz->subject->name }}</span>
+                                <span class="text-[10px] text-slate-400">{{ $quiz->questions_count }} soal</span>
                             </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-slate-400">Batas Waktu:</span>
-                                <span class="font-semibold text-slate-700">{{ $q->end_time->format('d/m/Y H:i') }}</span>
-                            </div>
+                            <h3 class="mt-3 text-sm font-bold leading-snug text-[#143e32]">{{ $quiz->title }}</h3>
+                            <p class="mt-1.5 text-[10px] text-slate-500">Bu/Pak {{ $quiz->teacher->name }} • {{ $quiz->duration_minutes }} menit</p>
+                            <p class="mt-3 text-[10px] text-slate-400">Batas pengerjaan {{ $quiz->end_time->translatedFormat('d M, H:i') }}</p>
                         </div>
-                    </div>
-
-                    <div class="mt-5 pt-3 border-t border-slate-100">
-                        @if($isAttempted && $myAttempt)
-                            @if($myAttempt->isSubmitted())
-                                <a href="{{ route('siswa.attempts.result', $myAttempt) }}" class="block w-full py-2 px-3 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
-                                    Lihat Hasil Ujian &rarr;
+                        <div class="mt-4">
+                            @if($myAttempt && $myAttempt->isSubmitted())
+                                <a href="{{ route('siswa.attempts.result', $myAttempt) }}" class="btn btn-secondary w-full !rounded-lg !text-[10px]">
+                                    {{ $quiz->show_result ? 'Lihat hasil' : 'Lihat status' }} →
                                 </a>
+                            @elseif($myAttempt)
+                                <a href="{{ route('siswa.attempts.take', $myAttempt) }}" class="btn btn-primary w-full !rounded-lg !text-[10px]">Lanjutkan kuis →</a>
                             @else
-                                <a href="{{ route('siswa.attempts.take', $myAttempt) }}" class="block w-full py-2 px-3 text-center bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow-sm transition">
-                                    Lanjutkan Pengerjaan &rarr;
-                                </a>
+                                <a href="{{ route('siswa.quizzes.show', $quiz) }}" class="btn btn-primary w-full !rounded-lg !text-[10px]">Mulai kuis →</a>
                             @endif
-                        @else
-                            <a href="{{ route('siswa.quizzes.show', $q) }}" class="block w-full py-2.5 px-3 text-center bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
-                                Mulai Kerjakan Kuis &rarr;
-                            </a>
-                        @endif
-                    </div>
-                </div>
+                        </div>
+                    </article>
                 @endforeach
             </div>
         @endif
-    </div>
+    </section>
 
-    <!-- Upcoming Quizzes Section (if any) -->
-    @if($upcomingQuizzes->isNotEmpty())
-    <div class="space-y-3 pt-4">
-        <h2 class="text-lg font-bold text-slate-800 flex items-center space-x-2">
-            <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span>Kuis Mendatang</span>
-        </h2>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            @foreach($upcomingQuizzes as $uq)
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 text-xs">
-                <span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-slate-700 font-mono">{{ $uq->subject->code }}</span>
-                <h4 class="font-bold text-slate-800 mt-2 text-sm">{{ $uq->title }}</h4>
-                <p class="text-slate-500 mt-1">Mulai: <span class="font-semibold text-slate-700">{{ $uq->start_time->format('d/m/Y H:i') }}</span></p>
-            </div>
-            @endforeach
+    <section id="kuis-mendatang" class="space-y-3 scroll-mt-24">
+        <div class="flex items-center justify-between">
+            <h2 class="section-title !text-[15px]">Jadwal kuis</h2>
+            <span class="text-[10px] text-slate-400">{{ $upcomingQuizzes->count() }} kuis mendatang</span>
         </div>
-    </div>
-    @endif
-
-    <!-- History / Completed Attempts Section -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-        <h2 class="text-lg font-bold text-slate-800 mb-4">Riwayat Evaluasi & Nilai Saya</h2>
-
-        @if($myAttempts->isEmpty())
-            <div class="text-center py-8 text-slate-400 text-sm">
-                Anda belum pernah mengerjakan kuis.
+        @if($upcomingQuizzes->isNotEmpty())
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach($upcomingQuizzes as $quiz)
+                    <article class="card !rounded-xl !p-4">
+                        <span class="rounded-md bg-[#edf4eb] px-2 py-1 text-[9px] font-semibold text-[#17664e]">{{ $quiz->subject->name }}</span>
+                        <h3 class="mt-3 text-sm font-bold text-[#143e32]">{{ $quiz->title }}</h3>
+                        <p class="mt-2 text-[10px] text-slate-500">Mulai {{ $quiz->start_time->translatedFormat('d M Y, H:i') }}</p>
+                    </article>
+                @endforeach
             </div>
         @else
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
+            <div class="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-5 text-center text-[10px] text-slate-400">
+                Belum ada kuis yang dijadwalkan untuk kelas Anda.
+            </div>
+        @endif
+    </section>
+
+    <section id="riwayat" class="card scroll-mt-24 !rounded-xl">
+        <div class="flex items-center justify-between border-b border-slate-100 px-4 py-4 sm:px-5">
+            <div>
+                <h2 class="section-title !text-[15px]">Hasil & nilai</h2>
+                <p class="mt-1 text-[10px] text-slate-400">Riwayat pengerjaan kuis dan nilai yang telah diterbitkan.</p>
+            </div>
+            <span class="text-[10px] text-slate-400">{{ $myAttempts->count() }} pengerjaan</span>
+        </div>
+
+        @if($myAttempts->isEmpty())
+            <div class="empty-state"><p>Anda belum pernah mengerjakan kuis.</p></div>
+        @else
+            <div class="table-scroll" role="region" aria-label="Riwayat hasil dan nilai, geser untuk melihat kolom lainnya" tabindex="0">
+                <table class="data-table min-w-[650px]">
                     <thead>
-                        <tr class="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                            <th class="py-3 px-3">Kuis</th>
-                            <th class="py-3 px-3">Mapel</th>
-                            <th class="py-3 px-3">Waktu Pengerjaan</th>
-                            <th class="py-3 px-3">Status Penilaian</th>
-                            <th class="py-3 px-3 text-right">Nilai Akhir</th>
-                            <th class="py-3 px-3 text-right">Aksi</th>
-                        </tr>
+                        <tr><th>Kuis</th><th>Mapel</th><th>Waktu</th><th>Status</th><th class="text-right">Nilai</th><th class="text-right">Aksi</th></tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @foreach($myAttempts as $att)
-                        <tr class="hover:bg-slate-50/80">
-                            <td class="py-3 px-3 font-semibold text-slate-800">{{ $att->quiz->title }}</td>
-                            <td class="py-3 px-3 text-xs font-bold text-emerald-700">{{ $att->quiz->subject->code }}</td>
-                            <td class="py-3 px-3 text-xs text-slate-500">{{ $att->started_at->format('d/m/Y H:i') }}</td>
-                            <td class="py-3 px-3">
-                                @if($att->status === 'grading_pending')
-                                    <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Menunggu Penilaian Guru</span>
-                                @elseif($att->status === 'completed')
-                                    <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Selesai Dinilai</span>
-                                @else
-                                    <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Sedang Dikerjakan</span>
-                                @endif
-                            </td>
-                            <td class="py-3 px-3 text-right text-sm font-extrabold">
-                                @if($att->final_score !== null)
-                                    <span class="text-emerald-700 text-base">{{ $att->final_score }}</span>
-                                @elseif($att->status === 'grading_pending')
-                                    <span class="text-xs text-amber-600 font-semibold italic">Dalam Proses</span>
-                                @else
-                                    <span class="text-slate-300">-</span>
-                                @endif
-                            </td>
-                            <td class="py-3 px-3 text-right">
-                                <a href="{{ route('siswa.attempts.result', $att) }}" class="text-xs font-bold text-emerald-600 hover:text-emerald-800">
-                                    Lihat Detail &rarr;
-                                </a>
-                            </td>
-                        </tr>
+                    <tbody>
+                        @foreach($myAttempts as $attempt)
+                            <tr class="@include('partials.remedial-row-class', ['attempt' => $attempt])">
+                                <td class="max-w-xs font-semibold text-slate-800">
+                                    {{ $attempt->quiz->title }}
+                                    @if($attempt->isRemedial())
+                                        <span class="mt-1 inline-block">
+                                            @include('partials.remedial-attempt-badge', ['attempt' => $attempt])
+                                        </span>
+                                    @endif
+                                </td>
+                                <td><span class="badge badge-green font-mono">{{ $attempt->quiz->subject->code }}</span></td>
+                                <td class="text-xs text-slate-500">{{ $attempt->started_at->format('d/m/Y H:i') }}</td>
+                                <td>
+                                    @if($attempt->status === 'grading_pending')
+                                        <span class="badge badge-amber">Menunggu penilaian</span>
+                                    @elseif($attempt->status === 'completed')
+                                        <span class="badge badge-green">Selesai dinilai</span>
+                                    @else
+                                        <span class="badge badge-blue">Sedang dikerjakan</span>
+                                    @endif
+                                </td>
+                                <td class="text-right font-extrabold">
+                                    @if(! $attempt->quiz->show_result)
+                                        <span class="text-xs font-semibold italic text-slate-400">Disembunyikan</span>
+                                    @elseif($attempt->final_score !== null)
+                                        <span class="text-base text-[#17664e]">{{ $attempt->final_score }}</span>
+                                    @elseif($attempt->status === 'grading_pending')
+                                        <span class="text-xs italic text-amber-600">Dalam proses</span>
+                                    @else
+                                        <span class="text-slate-300">—</span>
+                                    @endif
+                                </td>
+                                <td class="text-right">
+                                    @if($attempt->isSubmitted())
+                                        <a href="{{ route('siswa.attempts.result', $attempt) }}" class="text-xs font-bold text-[#17664e] hover:text-[#104a39]">Lihat hasil →</a>
+                                    @else
+                                        <a href="{{ route('siswa.attempts.take', $attempt) }}" class="text-xs font-bold text-[#17664e] hover:text-[#104a39]">Lanjutkan →</a>
+                                    @endif
+                                </td>
+                            </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
         @endif
-    </div>
+    </section>
 </div>
 @endsection
-

@@ -16,15 +16,32 @@ class Question extends Model
         'quiz_id',
         'type', // 'multiple_choice' or 'essay'
         'question_text',
+        'topic',
+        'difficulty',
+        'image_path',
         'score_weight',
         'grading_guidelines',
+        'rubric',
     ];
 
     protected function casts(): array
     {
         return [
             'score_weight' => 'decimal:2',
+            'rubric' => 'array',
         ];
+    }
+
+    /**
+     * Total poin maksimum dari rubrik esai (null jika tidak ada rubrik).
+     */
+    public function rubricMaxPoints(): ?float
+    {
+        if (! is_array($this->rubric) || $this->rubric === []) {
+            return null;
+        }
+
+        return (float) collect($this->rubric)->sum(fn ($item) => (float) ($item['points'] ?? 0));
     }
 
     public function quiz(): BelongsTo

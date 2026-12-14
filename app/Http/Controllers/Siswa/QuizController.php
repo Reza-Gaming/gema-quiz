@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AttemptViolation;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
+use App\Models\Semester;
 use App\Models\StudentAnswer;
 use App\Services\FisherYatesService;
 use App\Services\QuizGradingService;
@@ -33,6 +34,7 @@ class QuizController extends Controller
         $student = Auth::user();
         $existingAttempt = QuizAttempt::where('quiz_id', $quiz->id)
             ->where('student_id', $student->id)
+            ->latest('id')
             ->first();
 
         if ($existingAttempt && $existingAttempt->isSubmitted()) {
@@ -51,9 +53,14 @@ class QuizController extends Controller
 
         $student = Auth::user();
 
+        if (! $quiz->questions()->exists()) {
+            return back()->with('error', 'Kuis ini belum memiliki butir soal. Hubungi guru pengampu untuk melengkapi soal terlebih dahulu.');
+        }
+
         // Cek jika sudah pernah ada attempt
         $attempt = QuizAttempt::where('quiz_id', $quiz->id)
             ->where('student_id', $student->id)
+            ->latest('id')
             ->first();
 
         if ($attempt) {
@@ -68,13 +75,13 @@ class QuizController extends Controller
 
         // Buat attempt baru
         $attempt = QuizAttempt::create([
-            'quiz_id'          => $quiz->id,
-            'student_id'       => $student->id,
-            'attempt_number'   => 1,
-            'started_at'       => Carbon::now(),
-            'status'           => 'in_progress',
-            'is_in_fullscreen' => true,
-            'violation_count'  => 0,
+            'quiz_id' => $quiz->id,
+            'student_id' => $student->id,
+            'attempt_number' => 1,
+            'started_at' => Carbon::now(),
+            'status' => 'in_progress',
+            'is_in_fullscreen' => (bool) $quiz->require_fullscreen,
+            'violation_count' => 0,
             'last_activity_at' => Carbon::now(),
         ]);
 
@@ -99,6 +106,7 @@ class QuizController extends Controller
         $remainingSeconds = $attempt->remainingSeconds();
         if ($remainingSeconds <= 0) {
             $this->finalizeSubmission($attempt);
+
             return redirect()->route('siswa.attempts.result', $attempt)
                 ->with('error', 'Waktu ujian telah habis. Jawaban Anda telah dikumpulkan otomatis oleh sistem.');
         }
@@ -109,11 +117,49 @@ class QuizController extends Controller
             ->orderBy('display_order', 'asc')
             ->get();
 
+        // Pisahkan tampilan soal PG dan esai: PG dikerjakan lebih dulu,
+        // lalu esai. Urutan acak di dalam masing-masing jenis tetap dipertahankan.
+        $attemptQuestions = $attemptQuestions
+            ->sortBy(fn ($attemptQuestion) => $attemptQuestion->question->isMultipleChoice() ? 0 : 1)
+            ->values();
+
         // Sembunyikan properti is_correct dari objek opsi demi keamanan (PRD Bagian 8 & 15)
+        // sekaligus susun urutan opsi sesuai attempt (fitur acak pilihan jawaban).
+        $displayOptions = [];
+
         foreach ($attemptQuestions as $aq) {
-            if ($aq->question && $aq->question->options) {
-                $aq->question->options->makeHidden(['is_correct']);
+            if (! $aq->question || ! $aq->question->options) {
+                continue;
             }
+
+            $aq->question->options->makeHidden(['is_correct']);
+
+            if (! $aq->question->isMultipleChoice()) {
+                continue;
+            }
+
+            $options = $aq->question->options->values();
+            $storedOrder = $aq->option_order;
+
+            if (is_array($storedOrder) && $storedOrder !== []) {
+                $optionsById = $options->keyBy('id');
+
+                $ordered = collect($storedOrder)
+                    ->map(fn ($optionId) => $optionsById->get((int) $optionId))
+                    ->filter()
+                    ->values();
+
+                // Opsi baru yang belum tercatat tetap ditampilkan di akhir.
+                foreach ($options as $option) {
+                    if (! $ordered->contains('id', $option->id)) {
+                        $ordered->push($option);
+                    }
+                }
+
+                $options = $ordered;
+            }
+
+            $displayOptions[$aq->question_id] = $options;
         }
 
         // Ambil jawaban yang telah disimpan sebelumnya
@@ -121,7 +167,18 @@ class QuizController extends Controller
             ->get()
             ->keyBy('question_id');
 
-        return view('siswa.quiz.take', compact('attempt', 'attemptQuestions', 'savedAnswers', 'remainingSeconds'));
+        $requireFullscreen = (bool) $attempt->quiz->require_fullscreen;
+        $maxViolations = (int) $attempt->quiz->max_violations;
+
+        return view('siswa.quiz.take', compact(
+            'attempt',
+            'attemptQuestions',
+            'savedAnswers',
+            'remainingSeconds',
+            'displayOptions',
+            'requireFullscreen',
+            'maxViolations'
+        ));
     }
 
     /**
@@ -132,26 +189,60 @@ class QuizController extends Controller
         $this->authorizeAttempt($attempt);
 
         if ($attempt->isSubmitted()) {
-            if ($request->wantsJson()) {
-                return response()->json(['success' => false, 'message' => 'Ujian telah dikumpulkan.'], 403);
-            }
-            return redirect()->route('siswa.attempts.result', $attempt);
+            return $this->closedAttemptResponse($request, $attempt);
+        }
+
+        // Jangan menerima jawaban baru setelah waktu pengerjaan habis.
+        if ($this->finalizeIfExpired($attempt)) {
+            return $this->closedAttemptResponse($request, $attempt, true);
         }
 
         $validated = $request->validate([
-            'question_id'        => ['required', 'exists:questions,id'],
-            'selected_option_id' => ['nullable', 'exists:question_options,id'],
-            'essay_answer'       => ['nullable', 'string'],
+            'question_id' => ['required', 'integer'],
+            'selected_option_id' => ['nullable', 'integer'],
+            'essay_answer' => ['nullable', 'string'],
         ]);
+
+        // Pastikan soal benar-benar termasuk dalam paket ujian attempt ini.
+        $attemptQuestion = $attempt->attemptQuestions()
+            ->where('question_id', $validated['question_id'])
+            ->with('question.options')
+            ->first();
+
+        if (! $attemptQuestion || ! $attemptQuestion->question) {
+            return $this->invalidAnswerResponse(
+                $request,
+                'Soal tidak termasuk dalam paket ujian Anda.'
+            );
+        }
+
+        $question = $attemptQuestion->question;
+        $selectedOptionId = $validated['selected_option_id'] ?? null;
+        $essayAnswer = $validated['essay_answer'] ?? null;
+
+        if ($question->isMultipleChoice()) {
+            // Opsi yang dipilih harus milik soal tersebut.
+            if ($selectedOptionId !== null && ! $question->options->contains('id', (int) $selectedOptionId)) {
+                return $this->invalidAnswerResponse(
+                    $request,
+                    'Pilihan jawaban tidak sesuai dengan soal yang dikerjakan.'
+                );
+            }
+
+            $essayAnswer = null;
+        } else {
+            // Soal esai tidak memiliki pilihan jawaban.
+            $selectedOptionId = null;
+        }
 
         StudentAnswer::updateOrCreate(
             [
                 'quiz_attempt_id' => $attempt->id,
-                'question_id'     => $validated['question_id'],
+                'question_id' => $question->id,
             ],
             [
-                'selected_option_id' => $validated['selected_option_id'] ?? null,
-                'essay_answer'       => $validated['essay_answer'] ?? null,
+                'selected_option_id' => $selectedOptionId,
+                'essay_answer' => $essayAnswer,
             ]
         );
 
@@ -178,9 +269,19 @@ class QuizController extends Controller
             return response()->json(['success' => false, 'message' => 'Ujian telah dikumpulkan.'], 403);
         }
 
+        $quiz = $attempt->quiz;
+
+        // Mode Open Book tidak memantau fullscreen, jadi tidak ada pelanggaran.
+        if (! $quiz->require_fullscreen) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Mode Open Book tidak memantau layar penuh.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'violation_type' => ['required', 'string', 'max:50'],
-            'description'    => ['nullable', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:255'],
         ]);
 
         $attempt->increment('violation_count');
@@ -191,16 +292,28 @@ class QuizController extends Controller
 
         AttemptViolation::create([
             'quiz_attempt_id' => $attempt->id,
-            'violation_type'  => $validated['violation_type'],
-            'description'     => $validated['description'] ?? 'Keluar dari mode fullscreen',
-            'occurred_at'     => Carbon::now(),
+            'violation_type' => $validated['violation_type'],
+            'description' => $validated['description'] ?? 'Keluar dari mode fullscreen',
+            'occurred_at' => Carbon::now(),
         ]);
 
+        // Auto-submit saat jumlah pelanggaran mencapai batas yang diatur guru.
+        $autoSubmitted = false;
+
+        if ($quiz->max_violations > 0 && $attempt->violation_count >= $quiz->max_violations) {
+            $this->finalizeSubmission($attempt);
+            $autoSubmitted = true;
+        }
+
         return response()->json([
-            'success'          => true,
-            'violation_count'  => $attempt->violation_count,
+            'success' => true,
+            'violation_count' => (int) $attempt->violation_count,
             'is_in_fullscreen' => false,
-            'message'          => 'Pelanggaran keluar fullscreen telah dicatat dan dilaporkan.',
+            'submitted' => $autoSubmitted,
+            'redirect_url' => $autoSubmitted ? route('siswa.attempts.result', $attempt) : null,
+            'message' => $autoSubmitted
+                ? 'Batas pelanggaran tercapai. Ujian otomatis dikumpulkan.'
+                : 'Pelanggaran keluar fullscreen telah dicatat dan dilaporkan.',
         ]);
     }
 
@@ -212,12 +325,28 @@ class QuizController extends Controller
         $this->authorizeAttempt($attempt);
 
         if ($attempt->isSubmitted()) {
-            return response()->json(['success' => false, 'submitted' => true]);
+            return response()->json([
+                'success' => false,
+                'submitted' => true,
+                'redirect_url' => route('siswa.attempts.result', $attempt),
+            ]);
         }
 
-        $inFullscreen = $request->has('is_in_fullscreen')
-            ? $request->boolean('is_in_fullscreen')
-            : $attempt->is_in_fullscreen;
+        // Finalisasi otomatis jika waktu pengerjaan sudah habis.
+        if ($this->finalizeIfExpired($attempt)) {
+            return response()->json([
+                'success' => false,
+                'submitted' => true,
+                'redirect_url' => route('siswa.attempts.result', $attempt),
+                'message' => 'Waktu ujian telah habis. Jawaban Anda dikumpulkan otomatis.',
+            ]);
+        }
+
+        $requireFullscreen = (bool) $attempt->quiz->require_fullscreen;
+
+        $inFullscreen = $requireFullscreen
+            ? ($request->has('is_in_fullscreen') ? $request->boolean('is_in_fullscreen') : $attempt->is_in_fullscreen)
+            : false;
 
         $attempt->update([
             'is_in_fullscreen' => $inFullscreen,
@@ -225,9 +354,10 @@ class QuizController extends Controller
         ]);
 
         return response()->json([
-            'success'           => true,
-            'is_in_fullscreen'  => $attempt->is_in_fullscreen,
-            'violation_count'   => $attempt->violation_count,
+            'success' => true,
+            'is_in_fullscreen' => $attempt->is_in_fullscreen,
+            'require_fullscreen' => $requireFullscreen,
+            'violation_count' => $attempt->violation_count,
             'remaining_seconds' => $attempt->remainingSeconds(),
         ]);
     }
@@ -252,9 +382,15 @@ class QuizController extends Controller
     /**
      * Halaman hasil pengerjaan kuis siswa
      */
-    public function result(QuizAttempt $attempt): View
+    public function result(QuizAttempt $attempt): View|RedirectResponse
     {
         $this->authorizeAttempt($attempt);
+
+        // Attempt yang masih berjalan belum punya hasil. Arahkan siswa kembali
+        // ke lembar ujian agar tidak melihat halaman "sudah dikumpulkan".
+        if ($attempt->isInProgress()) {
+            return redirect()->route('siswa.attempts.take', $attempt);
+        }
 
         $attempt->load([
             'quiz.subject',
@@ -264,7 +400,16 @@ class QuizController extends Controller
             'answers.essayGrade',
         ]);
 
-        return view('siswa.quiz.result', compact('attempt'));
+        // Deteksi pengumpulan otomatis karena batas pelanggaran tercapai.
+        $autoSubmitted = (int) $attempt->quiz->max_violations > 0
+            && (int) $attempt->violation_count >= (int) $attempt->quiz->max_violations;
+
+        // Batas nilai efektif per komponen. Kuis yang hanya berisi PG atau hanya
+        // esai tetap menghasilkan nilai maksimal 100, sehingga tampilan rincian
+        // nilai harus memakai batas efektif ini, bukan bobot mentah kuis.
+        $scoreLimits = $this->gradingService->scoreLimitsForQuiz($attempt->quiz);
+
+        return view('siswa.quiz.result', compact('attempt', 'autoSubmitted', 'scoreLimits'));
     }
 
     /**
@@ -272,9 +417,13 @@ class QuizController extends Controller
      */
     private function finalizeSubmission(QuizAttempt $attempt): void
     {
+        if ($attempt->isSubmitted()) {
+            return;
+        }
+
         $attempt->update([
             'submitted_at' => Carbon::now(),
-            'status'       => 'submitted',
+            'status' => 'submitted',
         ]);
 
         // 1. Nilai PG secara otomatis (FR-09 & AC-05)
@@ -282,6 +431,67 @@ class QuizController extends Controller
 
         // 2. Hitung nilai akhir dan atur status (grading_pending vs completed) (FR-11, AC-07, AC-08)
         $this->gradingService->calculateFinalScore($attempt);
+    }
+
+    /**
+     * Kumpulkan otomatis attempt yang sudah melewati batas waktu.
+     * Mengembalikan true jika attempt sudah tidak bisa menerima jawaban baru.
+     */
+    private function finalizeIfExpired(QuizAttempt $attempt): bool
+    {
+        if ($attempt->isSubmitted()) {
+            return true;
+        }
+
+        if ($attempt->remainingSeconds() > 0) {
+            return false;
+        }
+
+        $this->finalizeSubmission($attempt);
+
+        return true;
+    }
+
+    /**
+     * Respons seragam ketika attempt sudah ditutup (submitted/expired).
+     */
+    private function closedAttemptResponse(
+        Request $request,
+        QuizAttempt $attempt,
+        bool $expired = false
+    ): JsonResponse|RedirectResponse {
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => false,
+                'submitted' => true,
+                'redirect_url' => route('siswa.attempts.result', $attempt),
+                'message' => $expired
+                    ? 'Waktu ujian telah habis. Jawaban Anda dikumpulkan otomatis.'
+                    : 'Ujian telah dikumpulkan.',
+            ], $expired ? 409 : 403);
+        }
+
+        return redirect()->route('siswa.attempts.result', $attempt)->with(
+            'error',
+            $expired
+                ? 'Waktu ujian telah habis. Jawaban Anda telah dikumpulkan otomatis oleh sistem.'
+                : 'Ujian telah dikumpulkan.'
+        );
+    }
+
+    /**
+     * Respons ketika data jawaban tidak valid untuk attempt yang sedang berjalan.
+     */
+    private function invalidAnswerResponse(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => false,
+                'message' => $message,
+            ], 422);
+        }
+
+        return back()->withErrors(['answer' => $message]);
     }
 
     /**
@@ -302,8 +512,14 @@ class QuizController extends Controller
         $student = Auth::user();
 
         // 1. Cek apakah siswa terdaftar di kelas sasaran kuis
-        $isEnrolled = $student->classes()->where('classes.id', $quiz->class_id)->exists();
-        if (!$isEnrolled) {
+        $quizSemesterId = $quiz->classSubject?->semester_id ?? Semester::current()?->id;
+        $isEnrolled = $quizSemesterId
+            ? $student->classEnrollments()
+                ->where('class_id', $quiz->class_id)
+                ->where('semester_id', $quizSemesterId)
+                ->exists()
+            : $student->classes()->where('classes.id', $quiz->class_id)->exists();
+        if (! $isEnrolled) {
             abort(403, 'Akses Ditolak: Kuis ini tidak ditujukan untuk kelas Anda.');
         }
 
@@ -315,12 +531,11 @@ class QuizController extends Controller
         // 3. Cek jadwal pengerjaan kuis
         $now = Carbon::now();
         if ($now->lt($quiz->start_time)) {
-            abort(403, 'Kuis belum dapat dimulai. Waktu mulai adalah ' . $quiz->start_time->format('d/m/Y H:i') . '.');
+            abort(403, 'Kuis belum dapat dimulai. Waktu mulai adalah '.$quiz->start_time->format('d/m/Y H:i').'.');
         }
 
         if ($now->gt($quiz->end_time)) {
-            abort(403, 'Waktu pelaksanaan kuis telah berakhir pada ' . $quiz->end_time->format('d/m/Y H:i') . '.');
+            abort(403, 'Waktu pelaksanaan kuis telah berakhir pada '.$quiz->end_time->format('d/m/Y H:i').'.');
         }
     }
 }
-

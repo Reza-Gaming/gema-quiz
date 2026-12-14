@@ -48,24 +48,44 @@ class FisherYatesService
             return;
         }
 
-        // Ambil semua question_id dari kuis
-        $questionIds = $attempt->quiz->questions()->pluck('id')->all();
+        $quiz = $attempt->quiz;
 
-        if (empty($questionIds)) {
+        // Ambil soal beserta opsinya sesuai urutan pembuatan.
+        $quizQuestions = $quiz->questions()->with('options')->orderBy('id')->get();
+
+        if ($quizQuestions->isEmpty()) {
             return;
         }
 
-        // Acak dengan Fisher-Yates
-        $shuffledIds = $this->shuffle($questionIds);
+        // Acak urutan soal dengan Fisher-Yates, kecuali guru menonaktifkannya.
+        $orderedIds = $quiz->shuffle_questions
+            ? $this->shuffle($quizQuestions->pluck('id')->all())
+            : $quizQuestions->pluck('id')->all();
 
-        // Simpan ke attempt_questions dengan display_order 1..N
+        $questionsById = $quizQuestions->keyBy('id');
+
+        // Simpan ke attempt_questions dengan display_order 1..N.
+        // Urutan opsi juga disimpan agar tetap konsisten saat halaman dimuat ulang.
         $records = [];
         $now = now();
-        foreach ($shuffledIds as $index => $questionId) {
+        foreach ($orderedIds as $index => $questionId) {
+            $optionIds = $questionsById->get($questionId)
+                ?->options
+                ->pluck('id')
+                ->all() ?? [];
+
+            $optionOrder = null;
+            if (! empty($optionIds)) {
+                $optionOrder = $quiz->shuffle_options
+                    ? $this->shuffle($optionIds)
+                    : $optionIds;
+            }
+
             $records[] = [
                 'quiz_attempt_id' => $attempt->id,
                 'question_id'     => $questionId,
                 'display_order'   => $index + 1,
+                'option_order'    => $optionOrder === null ? null : json_encode($optionOrder),
                 'created_at'      => $now,
                 'updated_at'      => $now,
             ];

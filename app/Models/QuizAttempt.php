@@ -14,6 +14,7 @@ class QuizAttempt extends Model
 
     protected $fillable = [
         'quiz_id',
+        'remedial_code_id',
         'student_id',
         'attempt_number',
         'started_at',
@@ -22,6 +23,8 @@ class QuizAttempt extends Model
         'mc_score',
         'essay_score',
         'final_score',
+        'mc_score_override',
+        'essay_score_override',
         'is_in_fullscreen',
         'violation_count',
         'last_activity_at',
@@ -36,6 +39,8 @@ class QuizAttempt extends Model
             'mc_score' => 'decimal:2',
             'essay_score' => 'decimal:2',
             'final_score' => 'decimal:2',
+            'mc_score_override' => 'decimal:2',
+            'essay_score_override' => 'decimal:2',
             'is_in_fullscreen' => 'boolean',
             'violation_count' => 'integer',
         ];
@@ -44,6 +49,16 @@ class QuizAttempt extends Model
     public function quiz(): BelongsTo
     {
         return $this->belongsTo(Quiz::class);
+    }
+
+    public function remedialCode(): BelongsTo
+    {
+        return $this->belongsTo(RemedialCode::class);
+    }
+
+    public function isRemedial(): bool
+    {
+        return $this->remedial_code_id !== null;
     }
 
     public function student(): BelongsTo
@@ -71,6 +86,11 @@ class QuizAttempt extends Model
         return in_array($this->status, ['submitted', 'grading_pending', 'completed'], true);
     }
 
+    public function isInProgress(): bool
+    {
+        return $this->submitted_at === null && ! $this->isSubmitted();
+    }
+
     public function isGradingPending(): bool
     {
         return $this->status === 'grading_pending';
@@ -93,11 +113,12 @@ class QuizAttempt extends Model
         $now = Carbon::now();
         // Batas waktu berdasarkan durasi sejak started_at
         $durationExpiry = $this->started_at->copy()->addMinutes($this->quiz->duration_minutes);
-        
-        // Batas waktu kuis tidak boleh melebihi end_time kuis
-        $quizExpiry = $this->quiz->end_time;
 
-        $targetExpiry = $durationExpiry->lt($quizExpiry) ? $durationExpiry : $quizExpiry;
+        // Attempt remedial/ujian susulan tetap boleh berjalan setelah end_time kuis,
+        // sehingga hanya durasi pengerjaan yang menjadi batas waktunya.
+        $targetExpiry = $this->isRemedial()
+            ? $durationExpiry
+            : ($durationExpiry->lt($this->quiz->end_time) ? $durationExpiry : $this->quiz->end_time);
 
         if ($now->gte($targetExpiry)) {
             return 0;

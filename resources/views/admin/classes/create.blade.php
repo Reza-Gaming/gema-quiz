@@ -1,34 +1,37 @@
-@extends('layouts.app', ['title' => 'Tambah Kelas'])
+@extends('layouts.app', ['title' => 'Tambah Kelas Baru'])
 
 @section('content')
-<div class="max-w-md mx-auto space-y-6">
+<div class="mx-auto max-w-md space-y-5">
+
     <div class="flex items-center justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">Tambah Kelas Baru</h1>
-            <p class="text-slate-500 text-sm">Buat rombongan belajar baru.</p>
+            <h1 class="page-header-title">Tambah Kelas Baru</h1>
+            <p class="page-header-desc">Buat rombongan belajar baru.</p>
         </div>
-        <a href="{{ route('admin.classes.index') }}" class="text-sm font-semibold text-slate-500 hover:text-slate-800">
-            &larr; Kembali
-        </a>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-        <form action="{{ route('admin.classes.store') }}" method="POST" class="space-y-4">
+    <div class="card p-6">
+        <form action="{{ route('admin.classes.store') }}" method="POST" class="space-y-5">
             @csrf
-
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Nama Kelas *</label>
-                <input type="text" name="name" value="{{ old('name') }}" required placeholder="Contoh: X RPL 1, XI TKJ 2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500">
+                <label class="form-label">Nama Kelas <span class="text-rose-500">*</span></label>
+                <input type="text" name="name" value="{{ old('name') }}" required
+                       placeholder="Contoh: X RPL 1 atau XI TKJ 2" class="form-input">
             </div>
-
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tahun Ajaran *</label>
-                <input type="text" name="academic_year" value="{{ old('academic_year', '2026/2027') }}" required placeholder="Contoh: 2026/2027" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500">
+                <label class="form-label">Tahun Ajaran <span class="text-rose-500">*</span></label>
+                <select name="academic_year" required class="form-select">
+                    <option value="">Pilih tahun ajaran</option>
+                    @foreach($academicYears as $year)
+                        <option value="{{ $year->name }}" @selected(old('academic_year', $academicYears->firstWhere('is_active', true)?->name) === $year->name)>{{ $year->name }}</option>
+                    @endforeach
+                </select>
+                @error('academic_year')<p class="form-hint text-rose-600">{{ $message }}</p>@enderror
             </div>
-
-            <div class="pt-4 flex justify-end space-x-2">
-                <a href="{{ route('admin.classes.index') }}" class="px-4 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</a>
-                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-sm transition">
+            <div class="flex justify-end gap-3 border-t border-slate-100 pt-5">
+                <a href="{{ route('admin.classes.index') }}" class="btn btn-secondary">Batal</a>
+                <button type="submit" class="btn btn-primary">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     Simpan Kelas
                 </button>
             </div>
@@ -36,4 +39,3 @@
     </div>
 </div>
 @endsection
-

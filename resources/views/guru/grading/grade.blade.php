@@ -5,9 +5,6 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center space-x-2">
-                <a href="{{ route('guru.quizzes.attempts.index', $attempt->quiz_id) }}" class="text-xs font-semibold text-slate-500 hover:text-slate-800">&larr; Kembali ke Daftar Peserta</a>
-            </div>
             <h1 class="text-2xl font-bold text-slate-800 mt-1">Pemeriksaan Jawaban Esai</h1>
             <p class="text-slate-500 text-sm">
                 Siswa: <span class="font-bold text-slate-700">{{ $attempt->student->name }}</span> ({{ $attempt->student->username }}) &bull; Kuis: {{ $attempt->quiz->title }}
@@ -35,8 +32,22 @@
             $q = $answer->question;
             $existingScore = old("grades.{$index}.score", $answer->essayGrade?->score ?? 0);
             $existingFeedback = old("grades.{$index}.feedback", $answer->essayGrade?->teacher_feedback ?? '');
+            $rubric = is_array($q->rubric) ? $q->rubric : [];
+            $rubricRows = [];
+            if ($rubric !== []) {
+                $oldRubric = old("grades.{$index}.rubric", []);
+                $existingRubric = $answer->essayGrade?->rubric_scores ?? [];
+                foreach (array_values($rubric) as $ci => $criterion) {
+                    $earned = $oldRubric[$ci] ?? ($existingRubric[$ci]['earned'] ?? 0);
+                    $rubricRows[] = [
+                        'criterion' => (string) ($criterion['criterion'] ?? ''),
+                        'max' => (float) ($criterion['points'] ?? 0),
+                        'earned' => (float) $earned,
+                    ];
+                }
+            }
         @endphp
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-4">
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-4" x-data='{ rows: @json($rubricRows), get total() { return this.rows.reduce((sum, row) => sum + (Number(row.earned) || 0), 0); } }'>
             <input type="hidden" name="grades[{{ $index }}][answer_id]" value="{{ $answer->id }}">
 
             <div class="flex items-start justify-between">
@@ -54,6 +65,11 @@
             <!-- Pertanyaan -->
             <div class="text-sm font-semibold text-slate-800 bg-slate-50 p-4 rounded-xl border border-slate-100 leading-relaxed">
                 {!! nl2br(e($q->question_text)) !!}
+                @if($q->image_path)
+                    <div class="mt-3">
+                        <img src="{{ asset('storage/' . $q->image_path) }}" alt="Gambar Soal" class="max-h-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm object-contain">
+                    </div>
+                @endif
             </div>
 
             <!-- Panduan Guru (jika ada) -->
@@ -80,7 +96,12 @@
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                         Beri Nilai (Maks: {{ $q->score_weight }}) *
                     </label>
-                    <input type="number" step="0.5" name="grades[{{ $index }}][score]" value="{{ $existingScore }}" min="0" max="{{ $q->score_weight }}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500">
+                    @if($rubricRows !== [])
+                        <input type="number" step="0.01" name="grades[{{ $index }}][score]" x-bind:value="total.toFixed(2)" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-800">
+                        <span class="mt-1 block text-[10px] text-slate-400">Dihitung otomatis dari rubrik di bawah.</span>
+                    @else
+                        <input type="number" step="0.5" name="grades[{{ $index }}][score]" value="{{ $existingScore }}" min="0" max="{{ $q->score_weight }}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500">
+                    @endif
                 </div>
                 <div class="sm:col-span-2">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -89,14 +110,33 @@
                     <input type="text" name="grades[{{ $index }}][feedback]" value="{{ $existingFeedback }}" placeholder="Contoh: Penjelasan cukup baik namun kurang menyertakan contoh sintaks." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500">
                 </div>
             </div>
+
+            @if($rubricRows !== [])
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-emerald-800">Rubrik penilaian terstruktur</p>
+                        <p class="text-xs font-semibold text-emerald-800">Total: <span x-text="total.toFixed(2)"></span> / {{ $q->score_weight }}</p>
+                    </div>
+                    <div class="mt-3 space-y-2">
+                        <template x-for="(row, rowIndex) in rows" :key="rowIndex">
+                            <div class="flex items-center gap-3 rounded-lg bg-white px-3 py-2 ring-1 ring-emerald-100">
+                                <span class="w-6 shrink-0 text-[11px] font-bold text-slate-400" x-text="rowIndex + 1"></span>
+                                <span class="min-w-0 flex-1 text-xs font-medium text-slate-700" x-text="row.criterion"></span>
+                                <span class="shrink-0 text-[10px] text-slate-400">maks <span x-text="row.max"></span></span>
+                                <input type="number" x-bind:name="`grades[{{ $index }}][rubric][${rowIndex}]`" x-model.number="row.earned" min="0" x-bind:max="row.max" step="0.5" class="w-20 rounded-lg border border-slate-300 px-2 py-1 text-right text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            @endif
         </div>
         @endforeach
 
-        <div class="flex items-center justify-end space-x-3 pt-4">
-            <a href="{{ route('guru.quizzes.attempts.index', $attempt->quiz_id) }}" class="px-5 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">
+        <div class="flex flex-col-reverse items-stretch gap-3 pt-4 sm:flex-row sm:justify-end">
+            <a href="{{ route('guru.quizzes.attempts.index', $attempt->quiz_id) }}" class="btn btn-secondary sm:w-auto">
                 Batal
             </a>
-            <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md transition">
+            <button type="submit" class="btn btn-primary !whitespace-normal text-center sm:w-auto">
                 Simpan Penilaian & Perbarui Nilai Akhir
             </button>
         </div>

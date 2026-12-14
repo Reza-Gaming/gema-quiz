@@ -1,24 +1,25 @@
 @extends('layouts.app', ['title' => 'Tambah Pengguna Baru'])
 
 @section('content')
-<div class="max-w-2xl mx-auto space-y-6">
+<div class="mx-auto max-w-2xl space-y-5">
+
+    {{-- Back & title --}}
     <div class="flex items-center justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">Tambah Pengguna Baru</h1>
-            <p class="text-slate-500 text-sm">Tambahkan akun Admin, Guru, atau Siswa ke dalam sistem.</p>
+            <h1 class="page-header-title">Tambah Pengguna Baru</h1>
+            <p class="page-header-desc">Tambahkan akun Admin, Guru, atau Siswa ke dalam sistem.</p>
         </div>
-        <a href="{{ route('admin.users.index') }}" class="text-sm font-semibold text-slate-500 hover:text-slate-800">
-            &larr; Kembali
-        </a>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-        <form action="{{ route('admin.users.store') }}" method="POST" class="space-y-4" x-data="{ role: '{{ old('role', 'siswa') }}' }">
+    {{-- Form card --}}
+    <div class="card p-6">
+        <form action="{{ route('admin.users.store') }}" method="POST" class="space-y-5"
+              x-data="userRoleForm" data-role="{{ old('role', 'siswa') }}">
             @csrf
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Peran (Role) *</label>
-                <select name="role" x-model="role" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500">
+                <label class="form-label">Peran (Role) <span class="text-rose-500">*</span></label>
+                <select name="role" x-model="role" required class="form-select">
                     <option value="siswa">Siswa</option>
                     <option value="guru">Guru</option>
                     <option value="admin">Administrator</option>
@@ -26,30 +27,45 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Nama Lengkap *</label>
-                <input type="text" name="name" value="{{ old('name') }}" required placeholder="Contoh: Budi Santoso atau Ahmad Fauzi" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500">
+                <label class="form-label">Nama Lengkap <span class="text-rose-500">*</span></label>
+                <input type="text" name="name" value="{{ old('name') }}" required
+                       placeholder="Contoh: Budi Santoso" class="form-input">
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Username / NIS / NIP *</label>
-                    <input type="text" name="username" value="{{ old('username') }}" required placeholder="Contoh: guru1 atau 2026001" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500">
+                    <label class="form-label">Username <span class="text-rose-500">*</span></label>
+                    <input type="text" name="username" value="{{ old('username') }}" required
+                           placeholder="Contoh: budi.santoso" class="form-input">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Email (Opsional)</label>
-                    <input type="email" name="email" value="{{ old('email') }}" placeholder="nama@gemabangsa.sch.id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500">
+                    <label class="form-label">Email <span class="text-slate-400 font-normal normal-case text-xs">(opsional)</span></label>
+                    <input type="email" name="email" value="{{ old('email') }}"
+                           placeholder="nama@gemabangsa.sch.id" class="form-input">
+                </div>
+                <div>
+                    <label class="form-label">NIS <span class="text-slate-400 font-normal normal-case text-xs">(opsional)</span></label>
+                    <input type="text" name="nis" value="{{ old('nis') }}" inputmode="numeric" pattern="[0-9]*" maxlength="30"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '')" title="Masukkan angka saja"
+                           placeholder="Contoh: 2026001" class="form-input">
+                </div>
+                <div>
+                    <label class="form-label">NISM <span class="text-slate-400 font-normal normal-case text-xs">(opsional)</span></label>
+                    <input type="text" name="nism" value="{{ old('nism') }}" inputmode="numeric" pattern="[0-9]*" maxlength="30"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '')" title="Masukkan angka saja"
+                           placeholder="Contoh: 0012345678" class="form-input">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Password *</label>
-                <input type="password" name="password" required placeholder="Minimal 6 karakter" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500">
+                <label class="form-label">Password <span class="text-rose-500">*</span></label>
+                <input type="password" name="password" required
+                       placeholder="Minimal 6 karakter" class="form-input">
             </div>
 
-            <!-- Kelas Siswa (Muncul jika role adalah siswa) -->
-            <div x-show="role === 'siswa'" x-cloak>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Kelas Siswa</label>
-                <select name="class_id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500">
+            <div x-show="isStudent" x-cloak>
+                <label class="form-label">Kelas Siswa</label>
+                <select name="class_id" class="form-select">
                     <option value="">-- Pilih Kelas --</option>
                     @foreach($classes as $c)
                         <option value="{{ $c->id }}" {{ old('class_id') == $c->id ? 'selected' : '' }}>
@@ -57,19 +73,22 @@
                         </option>
                     @endforeach
                 </select>
-                <p class="text-[11px] text-slate-400 mt-1">Siswa dapat langsung dihubungkan ke kelas rombel sasaran.</p>
+                <p class="form-hint">Siswa dapat langsung dihubungkan ke kelas sasaran.</p>
             </div>
 
-            <div class="pt-2">
-                <label class="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer">
-                    <input type="checkbox" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }} class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                    <span>Akun Aktif (Dapat Login)</span>
+            <div>
+                <label class="flex cursor-pointer items-center gap-2.5 text-sm text-slate-700">
+                    <input type="checkbox" name="is_active" value="1"
+                           {{ old('is_active', true) ? 'checked' : '' }}
+                           class="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-600">
+                    <span>Akun Aktif (dapat login)</span>
                 </label>
             </div>
 
-            <div class="pt-4 flex justify-end space-x-2">
-                <a href="{{ route('admin.users.index') }}" class="px-4 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</a>
-                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-sm transition">
+            <div class="flex justify-end gap-3 border-t border-slate-100 pt-5">
+                <a href="{{ route('admin.users.index') }}" class="btn btn-secondary">Batal</a>
+                <button type="submit" class="btn btn-primary">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     Simpan Pengguna
                 </button>
             </div>
@@ -77,4 +96,3 @@
     </div>
 </div>
 @endsection
-

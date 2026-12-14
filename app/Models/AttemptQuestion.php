@@ -14,7 +14,15 @@ class AttemptQuestion extends Model
         'quiz_attempt_id',
         'question_id',
         'display_order',
+        'option_order',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'option_order' => 'array',
+        ];
+    }
 
     public function quizAttempt(): BelongsTo
     {

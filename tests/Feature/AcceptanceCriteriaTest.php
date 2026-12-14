@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\ClassSubject;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\Quiz;
+use App\Models\Semester;
 use App\Models\QuizAttempt;
 use App\Models\SchoolClass;
 use App\Models\StudentAnswer;
@@ -27,6 +29,7 @@ class AcceptanceCriteriaTest extends TestCase
     protected SchoolClass $classXRpl1;
     protected SchoolClass $classXiTkj1;
     protected Subject $subjectPwpb;
+    protected ClassSubject $classSubject;
 
     protected function setUp(): void
     {
@@ -77,6 +80,14 @@ class AcceptanceCriteriaTest extends TestCase
         // Siswa 1 terdaftar di X RPL 1, Siswa 2 terdaftar di XI TKJ 1
         StudentClass::create(['student_id' => $this->siswa1->id, 'class_id' => $this->classXRpl1->id]);
         StudentClass::create(['student_id' => $this->siswa2->id, 'class_id' => $this->classXiTkj1->id]);
+
+        // Penugasan mengajar pada periode berjalan (wajib saat membuat kuis).
+        $this->classSubject = ClassSubject::create([
+            'class_id' => $this->classXRpl1->id,
+            'subject_id' => $this->subjectPwpb->id,
+            'teacher_id' => $this->guru->id,
+            'semester_id' => Semester::current()->id,
+        ]);
     }
 
     /**
@@ -113,8 +124,7 @@ class AcceptanceCriteriaTest extends TestCase
 
         // 1. Buat Kuis
         $quizResponse = $this->post('/guru/quizzes', [
-            'subject_id'       => $this->subjectPwpb->id,
-            'class_id'         => $this->classXRpl1->id,
+            'class_subject_id' => $this->classSubject->id,
             'title'            => 'Kuis Sintaks Dasar PHP',
             'instructions'     => 'Kerjakan dengan teliti',
             'start_time'       => now()->subHour()->format('Y-m-d H:i:s'),
@@ -132,7 +142,6 @@ class AcceptanceCriteriaTest extends TestCase
         $this->post("/guru/quizzes/{$quiz->id}/questions", [
             'type'                 => 'multiple_choice',
             'question_text'        => 'Simbol variabel dalam PHP adalah?',
-            'score_weight'         => 10,
             'options'              => ['#', '@', '$', '&'],
             'correct_option_index' => 2, // '$' benar
         ])->assertRedirect("/guru/quizzes/{$quiz->id}");
@@ -141,18 +150,27 @@ class AcceptanceCriteriaTest extends TestCase
         $this->assertNotNull($mcQuestion);
         $this->assertEquals(4, $mcQuestion->options()->count());
         $this->assertEquals('$', $mcQuestion->correctOption->option_text);
+        // Saat baru ada soal PG, bobot kuis otomatis menjadi PG 100% / Esai 0%.
+        $this->assertEquals(100, $mcQuestion->score_weight);
 
         // 3. Tambah Soal Esai
         $this->post("/guru/quizzes/{$quiz->id}/questions", [
             'type'               => 'essay',
             'question_text'      => 'Jelaskan perbedaan GET dan POST!',
-            'score_weight'       => 20,
             'grading_guidelines' => 'GET di URL, POST di body.',
         ])->assertRedirect("/guru/quizzes/{$quiz->id}");
 
+        // Setelah kedua jenis soal ada, guru mengatur kembali pembagian bobot.
+        $this->patch(route('guru.quizzes.weights', $quiz), [
+            'weight_mc' => 40,
+            'weight_essay' => 60,
+        ])->assertRedirect(route('guru.quizzes.show', $quiz));
+
         $essayQuestion = Question::where('quiz_id', $quiz->id)->where('type', 'essay')->first();
         $this->assertNotNull($essayQuestion);
-        $this->assertEquals(20, $essayQuestion->score_weight);
+        // Bobot soal otomatis mengikuti pembagian kuis (PG 40 / Esai 60).
+        $this->assertEquals(60, $essayQuestion->score_weight);
+        $this->assertEquals(40, $mcQuestion->fresh()->score_weight);
 
         // 4. Terbitkan Kuis
         $this->post("/guru/quizzes/{$quiz->id}/publish")->assertRedirect();

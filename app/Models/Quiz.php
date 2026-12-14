@@ -16,6 +16,7 @@ class Quiz extends Model
         'teacher_id',
         'subject_id',
         'class_id',
+        'class_subject_id',
         'title',
         'instructions',
         'start_time',
@@ -23,6 +24,11 @@ class Quiz extends Model
         'duration_minutes',
         'weight_mc',
         'weight_essay',
+        'show_result',
+        'shuffle_questions',
+        'require_fullscreen',
+        'max_violations',
+        'shuffle_options',
         'status',
     ];
 
@@ -34,6 +40,11 @@ class Quiz extends Model
             'duration_minutes' => 'integer',
             'weight_mc' => 'integer',
             'weight_essay' => 'integer',
+            'show_result' => 'boolean',
+            'shuffle_questions' => 'boolean',
+            'require_fullscreen' => 'boolean',
+            'max_violations' => 'integer',
+            'shuffle_options' => 'boolean',
         ];
     }
 
@@ -52,6 +63,11 @@ class Quiz extends Model
         return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
+    public function classSubject(): BelongsTo
+    {
+        return $this->belongsTo(ClassSubject::class);
+    }
+
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class, 'quiz_id');
@@ -60,6 +76,11 @@ class Quiz extends Model
     public function attempts(): HasMany
     {
         return $this->hasMany(QuizAttempt::class, 'quiz_id');
+    }
+
+    public function remedialCodes(): HasMany
+    {
+        return $this->hasMany(RemedialCode::class)->latest();
     }
 
     public function isActive(): bool

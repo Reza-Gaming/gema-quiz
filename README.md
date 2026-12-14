@@ -21,6 +21,20 @@ Laravel is a web application framework with expressive, elegant syntax. We belie
 
 Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
+## Periode akademik
+
+Data kelas dan kuis dipisahkan berdasarkan tahun ajaran dan semester aktif. Setelah skema diterapkan, Admin dapat:
+
+1. Membuat tahun ajaran dan semester melalui menu **Tahun & semester**, lalu mengaktifkan satu semester.
+2. Membuat kelas untuk tahun ajaran tersebut dan menempatkan siswa pada semester aktif.
+3. Mengatur guru pengampu mata pelajaran pada menu **Mapel per kelas**. Guru membuat kuis dari penugasan yang tersedia untuk semester aktif.
+
+Daftar kuis, jadwal, dashboard, pengerjaan, dan laporan menggunakan kelas/semester terkait. Riwayat nilai semester sebelumnya tetap tersedia dengan memilih semesternya di halaman **Hasil & Nilai**.
+
+Migrasi akademik menyiapkan `2026/2027 – Ganjil` sebagai periode aktif awal dan memetakan kelas, penempatan, serta kuis lama ke semester pertama tahun ajaran kelas masing-masing. Di instalasi XAMPP, cadangkan database terlebih dahulu lalu jalankan `php artisan migrate` menggunakan koneksi database yang ditujukan untuk aplikasi. Jangan gunakan `migrate:fresh` pada database yang berisi data.
+
+Untuk membuat dataset demonstrasi pada environment non-production setelah migrasi, jalankan `php artisan db:seed --class=AcademicDemoDataSeeder`. Seeder ini mempertahankan akun yang ada, melengkapi jumlah siswa menjadi 75, membuat tiga kelas dengan semester 2 aktif, dan menyiapkan kuis serta nilai dummy untuk kedua semester. Seeder juga menambahkan tahun ajaran 2025/2026 dengan semester Ganjil/Genap, empat mata pelajaran (PWPB, PBO, BD, MAT), serta ujian Kuis/UTS/UAS per semester untuk menguji filter periode ajaran pada halaman Kuis Saya siswa. Akun siswa baru menggunakan kata sandi sementara `password123`.
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.

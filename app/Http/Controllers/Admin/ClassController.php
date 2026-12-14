@@ -3,37 +3,50 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\SchoolClass;
-use App\Models\StudentClass;
-use App\Models\User;
+use App\Models\Semester;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ClassController extends Controller
 {
     public function index(): View
     {
-        $classes = SchoolClass::withCount('students')
+        $semester = Semester::current();
+        $classes = SchoolClass::withCount([
+            'enrollments as students_count' => fn ($query) => $semester
+                ? $query->where('semester_id', $semester->id)
+                : $query->whereRaw('1 = 0'),
+        ])
             ->orderBy('name')
             ->get();
 
-        return view('admin.classes.index', compact('classes'));
+        return view('admin.classes.index', compact('classes', 'semester'));
     }
 
     public function create(): View
     {
-        return view('admin.classes.create');
+        $academicYears = AcademicYear::orderByDesc('name')->get();
+
+        return view('admin.classes.create', compact('academicYears'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name'          => ['required', 'string', 'max:100', 'unique:classes,name'],
-            'academic_year' => ['required', 'string', 'max:50'],
+            'name' => ['required', 'string', 'max:100'],
+            'academic_year' => ['required', 'string', 'max:50', 'exists:academic_years,name'],
         ]);
+        validator($validated, [
+            'name' => [Rule::unique('classes', 'name')->where('academic_year', $validated['academic_year'])],
+        ])->validate();
 
-        $class = SchoolClass::create($validated);
+        $class = SchoolClass::create($validated + [
+            'academic_year_id' => AcademicYear::where('name', $validated['academic_year'])->value('id'),
+        ]);
 
         return redirect()->route('admin.classes.index')
             ->with('success', "Kelas {$class->name} berhasil ditambahkan.");
@@ -41,17 +54,31 @@ class ClassController extends Controller
 
     public function edit(SchoolClass $class): View
     {
-        return view('admin.classes.edit', compact('class'));
+        $academicYears = AcademicYear::orderByDesc('name')->get();
+
+        return view('admin.classes.edit', compact('class', 'academicYears'));
     }
 
     public function update(Request $request, SchoolClass $class): RedirectResponse
     {
         $validated = $request->validate([
-            'name'          => ['required', 'string', 'max:100', 'unique:classes,name,' . $class->id],
-            'academic_year' => ['required', 'string', 'max:50'],
+            'name' => ['required', 'string', 'max:100'],
+            'academic_year' => ['required', 'string', 'max:50', 'exists:academic_years,name'],
         ]);
+        validator($validated, [
+            'name' => [Rule::unique('classes', 'name')->where('academic_year', $validated['academic_year'])->ignore($class->id)],
+        ])->validate();
 
-        $class->update($validated);
+        if ($class->enrollments()->exists() || $class->quizzes()->exists()) {
+            $newAcademicYearId = AcademicYear::where('name', $validated['academic_year'])->value('id');
+            if ((int) $newAcademicYearId !== (int) $class->academic_year_id) {
+                return back()->withInput()->with('error', 'Tahun ajaran kelas tidak dapat dipindahkan karena sudah memiliki penempatan siswa atau kuis.');
+            }
+        }
+
+        $class->update($validated + [
+            'academic_year_id' => AcademicYear::where('name', $validated['academic_year'])->value('id'),
+        ]);
 
         return redirect()->route('admin.classes.index')
             ->with('success', "Data kelas {$class->name} berhasil diperbarui.");
@@ -59,6 +86,14 @@ class ClassController extends Controller
 
     public function destroy(SchoolClass $class): RedirectResponse
     {
+        if ($class->enrollments()->exists()) {
+            return back()->with('error', "Kelas {$class->name} masih memiliki siswa. Pindahkan atau keluarkan siswa terlebih dahulu sebelum menghapus kelas.");
+        }
+
+        if ($class->quizzes()->exists()) {
+            return back()->with('error', "Kelas {$class->name} masih dipakai oleh paket kuis. Hapus atau pindahkan kuis tersebut terlebih dahulu agar nilai siswa tidak ikut terhapus.");
+        }
+
         $className = $class->name;
         $class->delete();
 
@@ -66,61 +101,8 @@ class ClassController extends Controller
             ->with('success', "Kelas {$className} berhasil dihapus.");
     }
 
-    /**
-     * Halaman manajemen penempatan siswa ke dalam kelas tertentu
-     */
-    public function students(SchoolClass $class): View
+    public function students(SchoolClass $class): RedirectResponse
     {
-        $class->load('students');
-
-        // Ambil daftar siswa yang belum masuk ke kelas ini
-        $enrolledStudentIds = $class->students->pluck('id')->all();
-
-        $availableStudents = User::where('role', 'siswa')
-            ->whereNotIn('id', $enrolledStudentIds)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
-
-        return view('admin.classes.students', compact('class', 'availableStudents'));
-    }
-
-    /**
-     * Hubungkan siswa ke kelas
-     */
-    public function assignStudent(Request $request, SchoolClass $class): RedirectResponse
-    {
-        $validated = $request->validate([
-            'student_id' => ['required', 'exists:users,id'],
-        ]);
-
-        // Cek apakah sudah terdaftar
-        $exists = StudentClass::where('class_id', $class->id)
-            ->where('student_id', $validated['student_id'])
-            ->exists();
-
-        if ($exists) {
-            return back()->with('error', 'Siswa sudah terdaftar di kelas ini.');
-        }
-
-        StudentClass::create([
-            'class_id'   => $class->id,
-            'student_id' => $validated['student_id'],
-        ]);
-
-        return back()->with('success', 'Siswa berhasil dimasukkan ke kelas ini.');
-    }
-
-    /**
-     * Lepas siswa dari kelas
-     */
-    public function removeStudent(SchoolClass $class, User $student): RedirectResponse
-    {
-        StudentClass::where('class_id', $class->id)
-            ->where('student_id', $student->id)
-            ->delete();
-
-        return back()->with('success', "Siswa {$student->name} berhasil dikeluarkan dari kelas.");
+        return redirect()->route('admin.enrollments.index', ['class_id' => $class->id]);
     }
 }
-

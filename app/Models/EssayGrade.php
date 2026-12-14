@@ -15,6 +15,7 @@ class EssayGrade extends Model
         'teacher_id',
         'score',
         'teacher_feedback',
+        'rubric_scores',
         'graded_at',
     ];
 
@@ -22,6 +23,7 @@ class EssayGrade extends Model
     {
         return [
             'score' => 'decimal:2',
+            'rubric_scores' => 'array',
             'graded_at' => 'datetime',
         ];
     }

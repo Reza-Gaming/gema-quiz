@@ -57,6 +57,10 @@ class SubjectController extends Controller
 
     public function destroy(Subject $subject): RedirectResponse
     {
+        if ($subject->quizzes()->exists()) {
+            return back()->with('error', "Mata pelajaran {$subject->name} masih dipakai oleh paket kuis. Hapus atau pindahkan kuis tersebut terlebih dahulu agar nilai siswa tidak ikut terhapus.");
+        }
+
         $subjectName = $subject->name;
         $subject->delete();
 

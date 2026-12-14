@@ -143,6 +143,28 @@ class FullscreenMonitoringTest extends TestCase
 
     public function test_teacher_can_view_live_monitoring_and_detect_out_of_fullscreen(): void
     {
+        $this->quiz->update([
+            'weight_mc' => 70,
+            'weight_essay' => 30,
+        ]);
+        Question::create([
+            'quiz_id' => $this->quiz->id,
+            'type' => 'essay',
+            'question_text' => 'Soal esai',
+            'score_weight' => 10,
+        ]);
+        $unstartedStudent = User::create([
+            'name' => 'Aaron Siswa',
+            'username' => 'siswa2',
+            'password' => Hash::make('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        StudentClass::create([
+            'student_id' => $unstartedStudent->id,
+            'class_id' => $this->class->id,
+        ]);
+
         // 1. Siswa mulai kuis lalu keluar fullscreen
         $this->actingAs($this->siswa);
         $this->post("/siswa/quizzes/{$this->quiz->id}/start");
@@ -153,10 +175,28 @@ class FullscreenMonitoringTest extends TestCase
             'description'    => 'Keluar layar penuh pada soal 1',
         ]);
 
+        $mcQuestion = $this->quiz->multipleChoiceQuestions()->firstOrFail();
+        $this->postJson("/siswa/attempts/{$attempt->id}/save-answer", [
+            'question_id' => $mcQuestion->id,
+            'selected_option_id' => $mcQuestion->correctOption()->firstOrFail()->id,
+        ])->assertOk();
+
+        $essayQuestion = $this->quiz->essayQuestions()->firstOrFail();
+        $this->postJson("/siswa/attempts/{$attempt->id}/save-answer", [
+            'question_id' => $essayQuestion->id,
+            'essay_answer' => '',
+        ])->assertOk();
+
         // 2. Guru membuka Live Monitoring
         $this->actingAs($this->guru);
 
-        $this->get("/guru/quizzes/{$this->quiz->id}/live")->assertStatus(200);
+        $this->get("/guru/quizzes/{$this->quiz->id}/live")
+            ->assertStatus(200)
+            ->assertSee(route('guru.quizzes.show', $this->quiz) . '#pengaturan', false)
+            ->assertSee('Kembali')
+            ->assertDontSee('Daftar Peserta')
+            ->assertSee('Soal dikerjakan')
+            ->assertSee('s.live_score', false);
 
         // 3. Guru memanggil live-data endpoint
         $response = $this->getJson("/guru/quizzes/{$this->quiz->id}/live-data");
@@ -165,12 +205,86 @@ class FullscreenMonitoringTest extends TestCase
         $data = $response->json();
         $this->assertEquals(1, $data['summary']['out_of_fullscreen_count']);
         $this->assertEquals(1, $data['summary']['violation_students_count']);
+        $this->assertEquals($this->siswa->id, $data['students'][0]['student_id']);
 
         $studentInfo = collect($data['students'])->firstWhere('student_id', $this->siswa->id);
         $this->assertNotNull($studentInfo);
         $this->assertFalse($studentInfo['is_in_fullscreen']);
         $this->assertEquals(1, $studentInfo['violation_count']);
         $this->assertEquals('exit_fullscreen', $studentInfo['latest_violation']['type']);
+        $this->assertEquals(1, $studentInfo['answered_questions']);
+        $this->assertEquals(2, $studentInfo['total_questions']);
+        $this->assertEquals(70.0, (float) $studentInfo['live_score']);
+        $this->assertSame('Nilai sementara PG', $studentInfo['score_label']);
+        $this->assertSame('Belum termasuk komponen esai', $studentInfo['score_note']);
+
+        $unstartedInfo = collect($data['students'])->firstWhere('student_id', $unstartedStudent->id);
+        $this->assertEquals(0, $unstartedInfo['answered_questions']);
+        $this->assertEquals(2, $unstartedInfo['total_questions']);
+    }
+
+    public function test_exam_page_separates_multiple_choice_and_essay_questions(): void
+    {
+        $quiz = Quiz::create([
+            'teacher_id'       => $this->guru->id,
+            'subject_id'       => $this->subject->id,
+            'class_id'         => $this->class->id,
+            'title'            => 'Kuis Campuran PG dan Esai',
+            'start_time'       => now()->subHour(),
+            'end_time'         => now()->addHour(),
+            'duration_minutes' => 60,
+            'weight_mc'        => 50,
+            'weight_essay'     => 50,
+            'status'           => 'published',
+        ]);
+
+        foreach (['PG SATU', 'PG DUA'] as $text) {
+            $question = Question::create([
+                'quiz_id'       => $quiz->id,
+                'type'          => 'multiple_choice',
+                'question_text' => $text,
+                'score_weight'  => 25,
+            ]);
+            QuestionOption::create(['question_id' => $question->id, 'option_label' => 'A', 'option_text' => 'Benar', 'is_correct' => true]);
+            QuestionOption::create(['question_id' => $question->id, 'option_label' => 'B', 'option_text' => 'Salah', 'is_correct' => false]);
+        }
+
+        foreach (['ESAI SATU', 'ESAI DUA'] as $text) {
+            Question::create([
+                'quiz_id'       => $quiz->id,
+                'type'          => 'essay',
+                'question_text' => $text,
+                'score_weight'  => 25,
+            ]);
+        }
+
+        $this->actingAs($this->siswa);
+        $this->post("/siswa/quizzes/{$quiz->id}/start")->assertRedirect();
+
+        $attempt = QuizAttempt::where('quiz_id', $quiz->id)->where('student_id', $this->siswa->id)->firstOrFail();
+
+        $response = $this->get("/siswa/attempts/{$attempt->id}");
+        $response->assertOk();
+        $response->assertSee('Pilihan Ganda');
+        $response->assertSee('Esai');
+        $response->assertSee('Tandai Soal Ini (Tidak Yakin)');
+        $response->assertDontSee('Sudah dijawab');
+        $response->assertDontSee('Sedang dibuka');
+
+        $html = $response->getContent();
+
+        // Nomor soal dimulai ulang per jenis: PG No. 1-2 dan Esai No. 1-2.
+        $this->assertSame(2, substr_count($html, 'type_no: 1'));
+        $this->assertSame(2, substr_count($html, 'type_no: 2'));
+        $this->assertSame(4, substr_count($html, 'type_total: 2'));
+
+        // Seluruh soal PG tampil lebih dulu, diikuti seluruh soal esai.
+        $lastMcPosition = max(strpos($html, 'PG SATU'), strpos($html, 'PG DUA'));
+        $firstEssayPosition = min(strpos($html, 'ESAI SATU'), strpos($html, 'ESAI DUA'));
+
+        $this->assertNotFalse($lastMcPosition);
+        $this->assertNotFalse($firstEssayPosition);
+        $this->assertLessThan($firstEssayPosition, $lastMcPosition);
     }
 }
 
