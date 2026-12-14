@@ -47,19 +47,25 @@
         </div>
     </div>
 
-    <form action="{{ route('siswa.schedule.index') }}" method="GET" class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
-        <div class="sm:w-64">
-            <label for="subject" class="form-label">Mata pelajaran</label>
-            <select id="subject" name="subject" class="form-select">
-                <option value="">Semua mapel</option>
-                @foreach($subjects as $subject)
-                    <option value="{{ $subject->id }}" @selected((string) $subjectId === (string) $subject->id)>{{ $subject->name }}</option>
-                @endforeach
-            </select>
+    <form action="{{ route('siswa.schedule.index') }}" method="GET" class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:justify-between">
+        <div class="grid w-full gap-3 sm:max-w-xl sm:grid-cols-2">
+            @include('partials.semester-filter', [
+                'wrapperClass' => 'w-full',
+                'emptyLabel' => 'Semua periode',
+            ])
+            <div>
+                <label for="subject" class="form-label">Mata pelajaran</label>
+                <select id="subject" name="subject" class="form-select">
+                    <option value="">Semua mapel</option>
+                    @foreach($subjects as $subject)
+                        <option value="{{ $subject->id }}" @selected((string) $subjectId === (string) $subject->id)>{{ $subject->name }}</option>
+                    @endforeach
+                </select>
+            </div>
         </div>
         <div class="flex gap-2">
             <button type="submit" class="btn btn-primary">Terapkan</button>
-            @if($subjectId)
+            @if($subjectId || request()->has('semester_id'))
                 <a href="{{ route('siswa.schedule.index') }}" class="btn btn-secondary">Reset</a>
             @endif
         </div>

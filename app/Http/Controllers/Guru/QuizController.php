@@ -11,6 +11,7 @@ use App\Models\Subject;
 use App\Services\QuestionWeightBalancer;
 use App\Services\AuditLogger;
 use App\Services\NotificationService;
+use App\Services\SemesterFilter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,21 +24,17 @@ class QuizController extends Controller
     public function index(Request $request): View
     {
         $teacher = Auth::user();
-        $academicSemester = Semester::current();
+        $academicSemester = SemesterFilter::resolve($request);
+        $semesterOptions = SemesterFilter::options();
+        $selectedSemesterId = $academicSemester?->id;
 
         $filters = $request->validate([
             'class_id' => ['nullable', 'integer', 'exists:classes,id'],
             'subject_id' => ['nullable', 'integer', 'exists:subjects,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
         ]);
 
-        $teacherQuizzes = Quiz::where('teacher_id', $teacher->id)
-            ->when($academicSemester, fn ($query) => $query->where(function ($periodQuery) use ($academicSemester) {
-                $periodQuery->whereHas('classSubject', fn ($assignmentQuery) => $assignmentQuery->where('semester_id', $academicSemester->id))
-                    ->orWhere(function ($legacyQuery) use ($academicSemester) {
-                        $legacyQuery->whereNull('class_subject_id')
-                            ->whereHas('schoolClass', fn ($classQuery) => $classQuery->where('academic_year_id', $academicSemester->academic_year_id));
-                    });
-            }));
+        $teacherQuizzes = SemesterFilter::constrainQuizzes(Quiz::where('teacher_id', $teacher->id), $academicSemester);
         $classes = SchoolClass::whereIn('id', (clone $teacherQuizzes)->select('class_id')->distinct())
             ->orderBy('name')
             ->get();
@@ -45,18 +42,9 @@ class QuizController extends Controller
             ->orderBy('name')
             ->get();
 
-        $quizzesQuery = Quiz::where('teacher_id', $teacher->id)
+        $quizzesQuery = SemesterFilter::constrainQuizzes(Quiz::where('teacher_id', $teacher->id), $academicSemester)
             ->with(['subject', 'schoolClass', 'classSubject.semester'])
             ->withCount(['questions', 'attempts', 'remedialCodes']);
-        if ($academicSemester) {
-            $quizzesQuery->where(function ($periodQuery) use ($academicSemester) {
-                $periodQuery->whereHas('classSubject', fn ($assignmentQuery) => $assignmentQuery->where('semester_id', $academicSemester->id))
-                    ->orWhere(function ($legacyQuery) use ($academicSemester) {
-                        $legacyQuery->whereNull('class_subject_id')
-                            ->whereHas('schoolClass', fn ($classQuery) => $classQuery->where('academic_year_id', $academicSemester->academic_year_id));
-                    });
-            });
-        }
 
         if (! empty($filters['class_id'])) {
             $quizzesQuery->where('class_id', $filters['class_id']);
@@ -72,6 +60,8 @@ class QuizController extends Controller
             'quizzes' => $quizzes,
             'classes' => $classes,
             'subjects' => $subjects,
+            'semesterOptions' => $semesterOptions,
+            'selectedSemesterId' => $selectedSemesterId,
             'selectedClassId' => $filters['class_id'] ?? '',
             'selectedSubjectId' => $filters['subject_id'] ?? '',
         ]);

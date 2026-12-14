@@ -8,6 +8,7 @@ use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\Semester;
 use App\Models\Subject;
+use App\Services\SemesterFilter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -531,21 +532,16 @@ class QuizListController extends Controller
     public function schedule(Request $request): View
     {
         $student = Auth::user();
-        $semester = Semester::current();
+        $semester = SemesterFilter::resolve($request);
+        $semesterOptions = SemesterFilter::options();
+        $selectedSemesterId = $semester?->id;
         $classIds = $semester
             ? $student->classEnrollments()->where('semester_id', $semester->id)->pluck('class_id')
             : $student->classes()->pluck('classes.id');
         $now = Carbon::now();
         $subjectId = $request->query('subject');
 
-        $quizzesQuery = Quiz::whereIn('class_id', $classIds)
-            ->when($semester, fn ($query) => $query->where(function ($periodQuery) use ($semester) {
-                $periodQuery->whereHas('classSubject', fn ($assignmentQuery) => $assignmentQuery->where('semester_id', $semester->id))
-                    ->orWhere(function ($legacyQuery) use ($semester) {
-                        $legacyQuery->whereNull('class_subject_id')
-                            ->whereHas('schoolClass', fn ($classQuery) => $classQuery->where('academic_year_id', $semester->academic_year_id));
-                    });
-            }))
+        $quizzesQuery = SemesterFilter::constrainQuizzes(Quiz::whereIn('class_id', $classIds), $semester)
             ->where('status', 'published')
             ->where('end_time', '>=', $now->copy()->subDay())
             ->with(['subject', 'teacher', 'schoolClass'])
@@ -576,15 +572,8 @@ class QuizListController extends Controller
         );
         $futureQuizzes = $activeQuizzes->filter(fn (Quiz $quiz) => $quiz->start_time->gt($endOfWeek));
 
-        $subjectsQuery = Quiz::whereIn('class_id', $classIds)
+        $subjectsQuery = SemesterFilter::constrainQuizzes(Quiz::whereIn('class_id', $classIds), $semester)
             ->where('status', 'published')
-            ->when($semester, fn ($query) => $query->where(function ($periodQuery) use ($semester) {
-                $periodQuery->whereHas('classSubject', fn ($assignmentQuery) => $assignmentQuery->where('semester_id', $semester->id))
-                    ->orWhere(function ($legacyQuery) use ($semester) {
-                        $legacyQuery->whereNull('class_subject_id')
-                            ->whereHas('schoolClass', fn ($classQuery) => $classQuery->where('academic_year_id', $semester->academic_year_id));
-                    });
-            }))
             ->with('subject');
         $subjects = $subjectsQuery->get()
             ->pluck('subject')
@@ -600,7 +589,9 @@ class QuizListController extends Controller
             'finishedQuizzes',
             'subjects',
             'subjectId',
-            'myAttempts'
+            'myAttempts',
+            'semesterOptions',
+            'selectedSemesterId'
         ));
     }
 

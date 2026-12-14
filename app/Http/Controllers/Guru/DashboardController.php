@@ -7,9 +7,10 @@ use App\Models\ClassEnrollment;
 use App\Models\ClassSubject;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
-use App\Models\Semester;
 use App\Models\StudentClass;
 use App\Services\QuizGradingService;
+use App\Services\SemesterFilter;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -19,30 +20,17 @@ class DashboardController extends Controller
         protected QuizGradingService $gradingService
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $teacher = Auth::user();
-        $semester = Semester::current();
-        $periodLabel = $semester?->academicYear?->name
-            ? $semester->academicYear->name.' • '.$semester->name
-            : ($semester?->name ?? 'Periode berjalan');
+        $semester = SemesterFilter::resolve($request);
+        $semesterOptions = SemesterFilter::options();
+        $selectedSemesterId = $semester?->id;
+        $periodLabel = $semester
+            ? (($semester->academicYear?->name ? $semester->academicYear->name.' • ' : '').$semester->name)
+            : 'Semua periode';
 
-        $applyPeriod = function ($query) use ($semester) {
-            if ($semester) {
-                $query->where(function ($periodQuery) use ($semester) {
-                    $periodQuery->whereHas('classSubject', fn ($assignmentQuery) => $assignmentQuery->where('semester_id', $semester->id))
-                        ->orWhere(function ($legacyQuery) use ($semester) {
-                            $legacyQuery->whereNull('class_subject_id')
-                                ->whereHas('schoolClass', fn ($classQuery) => $classQuery->where('academic_year_id', $semester->academic_year_id));
-                        });
-                });
-            }
-
-            return $query;
-        };
-
-        $pendingQuizQuery = Quiz::where('teacher_id', $teacher->id);
-        $applyPeriod($pendingQuizQuery);
+        $pendingQuizQuery = SemesterFilter::constrainQuizzes(Quiz::where('teacher_id', $teacher->id), $semester);
         $pendingAttempts = QuizAttempt::whereIn('quiz_id', $pendingQuizQuery->select('id'))
             ->where('status', 'grading_pending')
             ->with(['answers.question', 'answers.essayGrade'])
@@ -58,8 +46,7 @@ class DashboardController extends Controller
             }
         }
 
-        $quizQuery = Quiz::where('teacher_id', $teacher->id);
-        $applyPeriod($quizQuery);
+        $quizQuery = SemesterFilter::constrainQuizzes(Quiz::where('teacher_id', $teacher->id), $semester);
         $quizzes = $quizQuery
             ->with(['subject', 'schoolClass', 'classSubject'])
             ->withCount(['questions', 'attempts'])
@@ -72,11 +59,13 @@ class DashboardController extends Controller
             ->get(['quiz_id', 'student_id', 'final_score'])
             ->groupBy('quiz_id');
 
-        $enrolledStudentsByClass = $semester
-            ? ClassEnrollment::where('semester_id', $semester->id)->with('student')->get()
-                ->groupBy('class_id')
-                ->map(fn ($enrollments) => $enrollments->pluck('student')->filter()->values())
-            : collect();
+        $enrollmentQuery = ClassEnrollment::query()->with('student');
+        if ($semester) {
+            $enrollmentQuery->where('semester_id', $semester->id);
+        }
+        $enrolledStudentsByClass = $enrollmentQuery->get()
+            ->groupBy('class_id')
+            ->map(fn ($enrollments) => $enrollments->pluck('student')->filter()->values());
 
         $legacyStudentsByClass = StudentClass::with('student')->get()
             ->groupBy('class_id')
@@ -234,7 +223,9 @@ class DashboardController extends Controller
             'quizzes',
             'pendingGradingAttempts',
             'classAverageOptions',
-            'periodLabel'
+            'periodLabel',
+            'semesterOptions',
+            'selectedSemesterId'
         ));
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Siswa;
 use App\Http\Controllers\Controller;
 use App\Models\QuizAttempt;
 use App\Models\Subject;
+use App\Services\SemesterFilter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -16,45 +17,53 @@ class StatisticsController extends Controller
         $student = Auth::user();
         $validated = $request->validate([
             'subject_id' => ['nullable', 'integer', 'exists:subjects,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
         ]);
         $subjectId = $validated['subject_id'] ?? null;
+        $semester = SemesterFilter::resolve($request);
+        $semesterOptions = SemesterFilter::options();
+        $selectedSemesterId = $semester?->id;
 
-        $subjectOptions = $student->quizAttempts()
+        $subjectOptionsQuery = $student->quizAttempts()
             ->whereHas('quiz')
-            ->with('quiz.subject')
-            ->get()
+            ->with('quiz.subject');
+        SemesterFilter::constrainAttempts($subjectOptionsQuery, $semester);
+        $subjectOptions = $subjectOptionsQuery->get()
             ->pluck('quiz.subject')
             ->filter()
             ->unique('id')
             ->sortBy('name')
             ->values();
 
-        $gradedAttempts = $student->quizAttempts()
+        $gradedAttemptsQuery = $student->quizAttempts()
             ->where('status', 'completed')
             ->whereNotNull('final_score')
             ->whereHas('quiz', fn ($query) => $query->where('show_result', true))
             ->when($subjectId, fn ($query) => $query->whereHas('quiz', fn ($quizQuery) => $quizQuery->where('subject_id', $subjectId)))
             ->with(['quiz.subject', 'quiz.teacher'])
             ->orderByDesc('submitted_at')
-            ->orderByDesc('id')
-            ->get()
+            ->orderByDesc('id');
+        SemesterFilter::constrainAttempts($gradedAttemptsQuery, $semester);
+        $gradedAttempts = $gradedAttemptsQuery->get()
             // Ringkasan statistik memakai attempt terbaru per kuis agar nilai
             // remedial tidak menghitung kuis yang sama dua kali.
             ->unique('quiz_id')
             ->sortBy('submitted_at')
             ->values();
 
-        $unpublishedCount = $student->quizAttempts()
+        $unpublishedQuery = $student->quizAttempts()
             ->where('status', 'completed')
             ->whereNotNull('final_score')
             ->whereHas('quiz', fn ($query) => $query->where('show_result', false))
-            ->when($subjectId, fn ($query) => $query->whereHas('quiz', fn ($quizQuery) => $quizQuery->where('subject_id', $subjectId)))
-            ->count();
+            ->when($subjectId, fn ($query) => $query->whereHas('quiz', fn ($quizQuery) => $quizQuery->where('subject_id', $subjectId)));
+        SemesterFilter::constrainAttempts($unpublishedQuery, $semester);
+        $unpublishedCount = $unpublishedQuery->count();
 
-        $pendingCount = $student->quizAttempts()
+        $pendingQuery = $student->quizAttempts()
             ->whereIn('status', ['submitted', 'grading_pending'])
-            ->when($subjectId, fn ($query) => $query->whereHas('quiz', fn ($quizQuery) => $quizQuery->where('subject_id', $subjectId)))
-            ->count();
+            ->when($subjectId, fn ($query) => $query->whereHas('quiz', fn ($quizQuery) => $quizQuery->where('subject_id', $subjectId)));
+        SemesterFilter::constrainAttempts($pendingQuery, $semester);
+        $pendingCount = $pendingQuery->count();
 
         $scoreDistribution = [
             '0–59' => 0,
@@ -128,7 +137,9 @@ class StatisticsController extends Controller
             'passRate',
             'maxDistribution',
             'trendData',
-            'chartPoints'
+            'chartPoints',
+            'semesterOptions',
+            'selectedSemesterId'
         ));
     }
 }

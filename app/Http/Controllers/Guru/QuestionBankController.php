@@ -7,6 +7,7 @@ use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\Subject;
 use App\Services\AuditLogger;
+use App\Services\SemesterFilter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,12 +23,16 @@ class QuestionBankController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
+        $selectedSemester = SemesterFilter::resolve($request);
+        $semesterOptions = SemesterFilter::options();
+        $selectedSemesterId = $selectedSemester?->id;
 
         // Ambil ID kuis milik guru
         $quizIds = Quiz::query();
         if ($user->role !== 'admin') {
             $quizIds->where('teacher_id', $user->id);
         }
+        SemesterFilter::constrainQuizzes($quizIds, $selectedSemester);
         $teacherQuizzes = $quizIds->with(['subject', 'schoolClass'])->get();
         $targetQuizIds = $teacherQuizzes->pluck('id');
 
@@ -78,7 +83,9 @@ class QuestionBankController extends Controller
             'topics',
             'totalQuestions',
             'totalMc',
-            'totalEssay'
+            'totalEssay',
+            'semesterOptions',
+            'selectedSemesterId'
         ));
     }
 
