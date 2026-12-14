@@ -7,8 +7,9 @@ use App\Models\Semester;
 use App\Models\SystemNotification;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -25,6 +26,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         // Tampilkan nama hari dan bulan dalam bahasa Indonesia.
         Carbon::setLocale('id');
         CarbonImmutable::setLocale('id');
