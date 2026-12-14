@@ -85,28 +85,6 @@ Alpine.data('accountSettings', () => ({
     },
 }));
 
-Alpine.data('loginBanner', () => ({
-    active: 0,
-    total: 0,
-    init() {
-        this.total = Number(this.$el.dataset.total);
-        if (this.total > 1) {
-            window.setInterval(() => {
-                this.active = (this.active + 1) % this.total;
-            }, 4500);
-        }
-    },
-    get isCurrentSlide() {
-        return this.active === Number(this.$el.dataset.slideIndex);
-    },
-    get slideDotClass() {
-        return this.isCurrentSlide ? 'w-8 bg-lime-300' : 'w-2.5 bg-white/30 hover:bg-white/60';
-    },
-    selectSlide(event) {
-        this.active = Number(event.currentTarget.dataset.slideIndex);
-    },
-}));
-
 Alpine.data('classStudents', () => ({
     addStudentsOpen: false,
     selectedStudentIds: [],

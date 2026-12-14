@@ -13,6 +13,44 @@
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
         }
+
+        /* Area klik banner: separuh kiri untuk slide sebelumnya, separuh kanan untuk berikutnya. */
+        .banner-nav {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            width: 50%;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+        }
+        .banner-nav:focus { outline: none; }
+        .banner-nav--prev { left: 0; justify-content: flex-start; }
+        .banner-nav--next { right: 0; justify-content: flex-end; }
+        .banner-nav__icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.5rem;
+            height: 2.5rem;
+            margin: 0 .25rem;
+            border-radius: 9999px;
+            color: #fff;
+            background: rgba(0, 0, 0, .25);
+            -webkit-backdrop-filter: blur(4px);
+            backdrop-filter: blur(4px);
+            opacity: 0;
+            transition: opacity .2s ease;
+        }
+        .banner-nav:hover .banner-nav__icon,
+        .banner-nav:focus-visible .banner-nav__icon { opacity: 1; }
+        @media (hover: none) {
+            .banner-nav__icon { opacity: .5; }
+        }
     </style>
 </head>
 <body class="min-h-screen bg-[#f8faf9] font-jakarta text-slate-800 antialiased selection:bg-[#17664e] selection:text-white">
@@ -103,6 +141,20 @@
                         @endif
                     </div>
                 @endforeach
+
+                @if($bannerList->count() > 1)
+                    <!-- Area klik: sisi kiri untuk banner sebelumnya, sisi kanan untuk banner berikutnya -->
+                    <button type="button" @click="previous" class="banner-nav banner-nav--prev" aria-label="Banner sebelumnya">
+                        <span class="banner-nav__icon">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                        </span>
+                    </button>
+                    <button type="button" @click="next" class="banner-nav banner-nav--next" aria-label="Banner berikutnya">
+                        <span class="banner-nav__icon">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        </span>
+                    </button>
+                @endif
             </div>
 
             <!-- Footer Banner with Auto-slide Indicator Dots -->
@@ -237,6 +289,58 @@
             document.getElementById('submitSpinner').classList.add('hidden');
             document.getElementById('submitArrow').classList.remove('hidden');
             submitLabel.textContent = 'Masuk ke akun';
+        });
+    </script>
+
+    {{-- Slider banner: berganti otomatis tiap 6 detik, bisa diklik kiri/kanan. --}}
+    <script nonce="{{ Vite::cspNonce() }}">
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('loginBanner', () => ({
+                active: 0,
+                total: 1,
+                timer: null,
+                intervalMs: 6000,
+                init() {
+                    this.total = Number(this.$el.dataset.total) || 1;
+                    this.start();
+                },
+                start() {
+                    this.stop();
+                    if (this.total > 1) {
+                        this.timer = window.setInterval(() => this.advance(1), this.intervalMs);
+                    }
+                },
+                stop() {
+                    if (this.timer !== null) {
+                        window.clearInterval(this.timer);
+                        this.timer = null;
+                    }
+                },
+                destroy() {
+                    this.stop();
+                },
+                advance(step) {
+                    this.active = ((this.active + step) % this.total + this.total) % this.total;
+                },
+                next() {
+                    this.advance(1);
+                    this.start();
+                },
+                previous() {
+                    this.advance(-1);
+                    this.start();
+                },
+                selectSlide(event) {
+                    this.active = Number(event.currentTarget.dataset.slideIndex);
+                    this.start();
+                },
+                get isCurrentSlide() {
+                    return this.active === Number(this.$el.dataset.slideIndex);
+                },
+                get slideDotClass() {
+                    return this.isCurrentSlide ? 'w-8 bg-lime-300' : 'w-2.5 bg-white/30 hover:bg-white/60';
+                },
+            }));
         });
     </script>
 </body>
