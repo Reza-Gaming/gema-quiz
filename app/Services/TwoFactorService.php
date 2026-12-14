@@ -45,6 +45,20 @@ class TwoFactorService
     }
 
     /**
+     * Kode TOTP untuk waktu tertentu (berguna untuk pengujian dan verifikasi).
+     */
+    public static function codeAt(string $secret, ?int $timestamp = null): string
+    {
+        $key = self::base32Decode($secret);
+
+        if ($key === '') {
+            return '';
+        }
+
+        return self::hotp($key, (int) floor(($timestamp ?? time()) / 30));
+    }
+
+    /**
      * URI otpauth:// untuk dimasukkan manual ke aplikasi authenticator.
      */
     public static function provisioningUri(string $secret, string $account, string $issuer = 'SMKS Gema Bangsa'): string

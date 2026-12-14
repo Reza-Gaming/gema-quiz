@@ -458,6 +458,7 @@ class QuizController extends Controller
                     'image_path' => $question->image_path,
                     'score_weight' => $question->score_weight,
                     'grading_guidelines' => $question->grading_guidelines,
+                    'rubric' => $question->rubric,
                 ]);
 
                 foreach ($question->options as $option) {
