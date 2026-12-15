@@ -187,8 +187,50 @@
                     <svg x-show="mobileNavClosed" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     <svg x-show="mobileNav" x-cloak class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
-                <div class="hidden text-xs text-slate-500 sm:block">Tahun ajaran <span class="font-semibold text-slate-700">{{ $academicYear }}</span></div>
-                <span class="hidden rounded-md bg-[#edf4eb] px-2.5 py-1 text-[10px] font-semibold text-[#17664e] sm:inline-flex">Semester {{ $academicSemester?->name ?? 'Belum diatur' }}</span>
+                @if($semesterFilterEnabled)
+                    <form method="GET" action="{{ url()->current() }}" class="header-semester-form">
+                        @foreach(request()->query() as $queryKey => $queryValue)
+                            @continue(in_array($queryKey, ['semester_id', 'page'], true))
+                            @if(is_array($queryValue))
+                                @foreach($queryValue as $queryItem)
+                                    @continue(! is_scalar($queryItem))
+                                    <input type="hidden" name="{{ $queryKey }}[]" value="{{ $queryItem }}">
+                                @endforeach
+                            @elseif(is_scalar($queryValue))
+                                <input type="hidden" name="{{ $queryKey }}" value="{{ $queryValue }}">
+                            @endif
+                        @endforeach
+
+                        <label for="header-semester" class="header-semester-label">
+                            Tahun ajaran <span>{{ $academicYear }}</span>
+                        </label>
+                        <div class="header-semester-select-wrap">
+                            <select
+                                id="header-semester"
+                                name="semester_id"
+                                class="header-semester-select"
+                                aria-label="Filter semester"
+                                @change="$el.form.requestSubmit()"
+                            >
+                                <option value="" @selected($semesterFilterAllSelected || $semesterFilterId === null)>Semua periode</option>
+                                @foreach($semesterFilterOptions as $semesterOption)
+                                    <option value="{{ $semesterOption['id'] }}" @selected((string) $semesterFilterId === (string) $semesterOption['id'])>
+                                        {{ $semesterOption['label'] }}{{ $semesterOption['is_active'] ? ' (aktif)' : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <svg class="header-semester-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m6 8 4 4 4-4"/>
+                            </svg>
+                        </div>
+                        <noscript>
+                            <button type="submit" class="header-semester-submit">Terapkan</button>
+                        </noscript>
+                    </form>
+                @else
+                    <div class="hidden text-xs text-slate-500 sm:block">Tahun ajaran <span class="font-semibold text-slate-700">{{ $academicYear }}</span></div>
+                    <span class="hidden rounded-md bg-[#edf4eb] px-2.5 py-1 text-[10px] font-semibold text-[#17664e] sm:inline-flex">Semester {{ $academicSemester?->name ?? 'Belum diatur' }}</span>
+                @endif
             </div>
 
             <div class="flex items-center gap-1.5 sm:gap-2.5">

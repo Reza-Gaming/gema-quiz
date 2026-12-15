@@ -15,27 +15,24 @@
     </section>
 
     <form action="{{ route('siswa.statistics.index') }}" method="GET" class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:justify-between">
-        <div class="grid w-full gap-3 sm:max-w-xl sm:grid-cols-2">
-            @include('partials.semester-filter', [
-                'wrapperClass' => 'w-full',
-                'emptyLabel' => 'Semua periode',
-            ])
-            <div>
-                <label for="statistics-subject" class="mb-1.5 block text-[11px] font-semibold text-slate-600">Filter mata pelajaran</label>
-                <select id="statistics-subject" name="subject_id" class="form-select h-10">
-                    <option value="">Semua mata pelajaran</option>
-                    @foreach($subjectOptions as $subject)
-                        <option value="{{ $subject->id }}" @selected((string) $subjectId === (string) $subject->id)>
-                            {{ $subject->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+        @if(request()->has('semester_id'))
+            <input type="hidden" name="semester_id" value="{{ request('semester_id') }}">
+        @endif
+        <div class="w-full sm:max-w-xs">
+            <label for="statistics-subject" class="mb-1.5 block text-[11px] font-semibold text-slate-600">Filter mata pelajaran</label>
+            <select id="statistics-subject" name="subject_id" class="form-select h-10">
+                <option value="">Semua mata pelajaran</option>
+                @foreach($subjectOptions as $subject)
+                    <option value="{{ $subject->id }}" @selected((string) $subjectId === (string) $subject->id)>
+                        {{ $subject->name }}
+                    </option>
+                @endforeach
+            </select>
         </div>
         <div class="flex gap-2">
             <button type="submit" class="btn btn-primary h-10">Terapkan</button>
-            @if($subjectId || request()->has('semester_id'))
-                <a href="{{ route('siswa.statistics.index') }}" class="btn btn-secondary h-10">Reset</a>
+            @if($subjectId)
+                <a href="{{ route('siswa.statistics.index', request()->only('semester_id')) }}" class="btn btn-secondary h-10">Reset</a>
             @endif
         </div>
     </form>

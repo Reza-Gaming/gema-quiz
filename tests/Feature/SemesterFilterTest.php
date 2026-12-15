@@ -219,6 +219,42 @@ class SemesterFilterTest extends TestCase
             ->assertSee('64,0');
     }
 
+    public function test_top_bar_semester_dropdown_only_appears_on_period_pages_and_keeps_filters(): void
+    {
+        $this->actingAs($this->guru)
+            ->get(route('guru.quizzes.index', [
+                'semester_id' => $this->oldSemester->id,
+                'class_id' => $this->class->id,
+            ]))
+            ->assertOk()
+            ->assertSee('id="header-semester"', false)
+            ->assertSee('Semua periode')
+            ->assertSee('value="'.$this->oldSemester->id.'" selected', false)
+            ->assertSee('name="class_id" value="'.$this->class->id.'"', false)
+            ->assertSee('name="semester_id" value="'.$this->oldSemester->id.'"', false);
+
+        $this->actingAs($this->siswa)
+            ->get(route('siswa.statistics.index', ['semester_id' => '']))
+            ->assertOk()
+            ->assertSee('id="header-semester"', false)
+            ->assertSee('<option value="" selected>Semua periode</option>', false);
+
+        $admin = User::create([
+            'name' => 'Admin Semester',
+            'username' => 'admin-semester',
+            'email' => 'admin-semester@gemabangsa.sch.id',
+            'password' => Hash::make('password'),
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSee('id="header-semester"', false)
+            ->assertSee('Semester');
+    }
+
     private function createQuiz(string $title, ClassSubject $classSubject): Quiz
     {
         return Quiz::create([

@@ -34,12 +34,12 @@
     </div>
 
     <form action="{{ route('guru.bank.index') }}" method="GET" class="card flex flex-col gap-3 p-4 lg:flex-row lg:flex-wrap lg:items-end">
+        @if(request()->has('semester_id'))
+            <input type="hidden" name="semester_id" value="{{ request('semester_id') }}">
+        @endif
         <div class="flex-1">
             <label for="search" class="form-label">Cari soal</label>
             <input type="text" id="search" name="search" value="{{ request('search') }}" placeholder="Cari teks pertanyaan…" class="form-input">
-        </div>
-        <div class="lg:w-52">
-            @include('partials.semester-filter', ['wrapperClass' => 'w-full', 'emptyLabel' => 'Semua periode'])
         </div>
         <div class="lg:w-48">
             <label for="type" class="form-label">Tipe soal</label>
@@ -78,8 +78,8 @@
         </div>
         <div class="flex gap-2">
             <button type="submit" class="btn btn-primary">Terapkan</button>
-            @if(request()->hasAny(['search', 'type', 'subject_id', 'difficulty', 'topic', 'semester_id']))
-                <a href="{{ route('guru.bank.index') }}" class="btn btn-secondary">Reset</a>
+            @if(request()->hasAny(['search', 'type', 'subject_id', 'difficulty', 'topic']))
+                <a href="{{ route('guru.bank.index', request()->only('semester_id')) }}" class="btn btn-secondary">Reset</a>
             @endif
         </div>
     </form>

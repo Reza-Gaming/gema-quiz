@@ -161,6 +161,64 @@
     .badge-blue   { background: #dbeafe; color: #1d4ed8; }
     .badge-purple { background: #ede9fe; color: #6d28d9; }
 
+    /* ─── Top bar: filter semester ─── */
+    .header-semester-form {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        min-width: 0;
+    }
+    .header-semester-label {
+        font-size: 0.75rem;
+        color: #64748b;
+        white-space: nowrap;
+    }
+    .header-semester-label span { font-weight: 600; color: #334155; }
+    .header-semester-select-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
+    .header-semester-select {
+        appearance: none;
+        -webkit-appearance: none;
+        max-width: 16rem;
+        padding: 0.35rem 1.9rem 0.35rem 0.7rem;
+        border: 1px solid #d7e4db;
+        border-radius: 0.5rem;
+        background: #f2f8f3;
+        color: #17664e;
+        font-size: 0.7rem;
+        font-weight: 700;
+        line-height: 1.35;
+        cursor: pointer;
+        text-overflow: ellipsis;
+        transition: background-color .15s ease, border-color .15s ease;
+    }
+    .header-semester-select:hover { background: #e8f2ea; border-color: #b4d4c3; }
+    .header-semester-select:focus-visible { outline: 2px solid #17664e; outline-offset: 2px; }
+    .header-semester-chevron {
+        position: absolute;
+        right: 0.55rem;
+        width: 0.8rem;
+        height: 0.8rem;
+        color: #17664e;
+        pointer-events: none;
+    }
+    .header-semester-submit {
+        border: 1px solid #17664e;
+        border-radius: 0.5rem;
+        background: #17664e;
+        padding: 0.35rem 0.7rem;
+        color: #fff;
+        font-size: 0.7rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    @media (max-width: 639px) {
+        .header-semester-label { display: none; }
+        .header-semester-select { max-width: 12.5rem; }
+    }
+    @media (max-width: 400px) {
+        .header-semester-select { max-width: 9.5rem; }
+    }
+
     /* ─── Mini switch (low profile) ─── */
     .mini-switch {
         position: relative;

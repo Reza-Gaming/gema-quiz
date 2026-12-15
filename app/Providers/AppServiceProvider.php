@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\SiteSetting;
 use App\Models\Semester;
 use App\Models\SystemNotification;
+use App\Services\SemesterFilter;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\URL;
@@ -42,12 +43,37 @@ class AppServiceProvider extends ServiceProvider
                 ? SystemNotification::query()->where('user_id', $userId)->whereNull('read_at')->count()
                 : 0;
 
+            // Filter semester pada top bar hanya relevan untuk halaman yang
+            // memang menampilkan data per periode.
+            $semesterFilterEnabled = auth()->check() && request()->routeIs([
+                'guru.dashboard',
+                'guru.quizzes.index',
+                'guru.bank.index',
+                'siswa.dashboard',
+                'siswa.statistics.index',
+                'siswa.schedule.index',
+            ]);
+            $semesterFilterSemester = $semesterFilterEnabled
+                ? SemesterFilter::resolve(request())
+                : null;
+            $semesterFilterOptions = $semesterFilterEnabled
+                ? SemesterFilter::options()
+                : collect();
+
+            if ($semesterFilterSemester) {
+                $academicSemester = $semesterFilterSemester;
+            }
+
             $view->with([
                 'supportContactUrl' => SiteSetting::supportContactUrl(),
                 'supportContactCardVisible' => SiteSetting::supportContactCardVisibleForRole($role),
                 'academicSemester' => $academicSemester,
                 'academicYear' => $academicSemester?->academicYear?->name ?? 'Belum diatur',
                 'unreadNotifications' => $unreadNotifications,
+                'semesterFilterEnabled' => $semesterFilterEnabled,
+                'semesterFilterOptions' => $semesterFilterOptions,
+                'semesterFilterId' => $semesterFilterSemester?->id,
+                'semesterFilterAllSelected' => $semesterFilterEnabled && SemesterFilter::showsAllPeriods(request()),
             ]);
         });
     }

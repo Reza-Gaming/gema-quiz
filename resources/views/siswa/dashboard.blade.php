@@ -24,20 +24,6 @@
         <span class="text-[10px] font-semibold text-slate-400">NIS {{ $student->username }}</span>
     </section>
 
-    <form action="{{ route('siswa.dashboard') }}" method="GET" class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:justify-between">
-        @include('partials.semester-filter', [
-            'label' => 'Periode data',
-            'wrapperClass' => 'w-full sm:w-64',
-            'emptyLabel' => 'Semua periode',
-        ])
-        <div class="flex gap-2">
-            <button type="submit" class="btn btn-primary">Terapkan</button>
-            @if(request()->has('semester_id'))
-                <a href="{{ route('siswa.dashboard') }}" class="btn btn-secondary">Reset</a>
-            @endif
-        </div>
-    </form>
-
     <section class="hero-banner !rounded-2xl !border-0 !px-6 !py-6 sm:!px-8">
         <div class="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div>

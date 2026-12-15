@@ -16,8 +16,10 @@
     </div>
 
     <form action="{{ route('guru.quizzes.index') }}" method="GET" class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
-        <div class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-            @include('partials.semester-filter', ['wrapperClass' => 'w-full', 'emptyLabel' => 'Semua periode'])
+        @if(request()->has('semester_id'))
+            <input type="hidden" name="semester_id" value="{{ request('semester_id') }}">
+        @endif
+        <div class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
                 <label for="class_id" class="form-label">Filter kelas</label>
                 <select id="class_id" name="class_id" class="form-select">
@@ -42,7 +44,7 @@
             </div>
         </div>
         <div class="flex items-center justify-end gap-2">
-            <a href="{{ route('guru.quizzes.index') }}" class="btn btn-secondary !px-3 !py-2 !text-xs">Reset</a>
+            <a href="{{ route('guru.quizzes.index', request()->only('semester_id')) }}" class="btn btn-secondary !px-3 !py-2 !text-xs">Reset</a>
             <button type="submit" class="btn btn-primary !px-4 !py-2 !text-xs">Terapkan</button>
         </div>
     </form>

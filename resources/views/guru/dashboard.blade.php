@@ -9,14 +9,6 @@
             <p class="mt-1.5 text-xs text-slate-500">Siap membantu siswa melangkah lebih jauh hari ini?</p>
         </div>
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-            <form action="{{ route('guru.dashboard') }}" method="GET" class="flex flex-wrap items-end gap-2">
-                @include('partials.semester-filter', [
-                    'label' => 'Periode data',
-                    'wrapperClass' => 'w-52',
-                    'emptyLabel' => 'Semua periode',
-                ])
-                <button type="submit" class="btn btn-secondary !rounded-lg !px-4 !py-2.5 !text-[11px]">Terapkan</button>
-            </form>
             <a href="{{ route('guru.quizzes.create') }}" class="btn btn-primary !rounded-lg !px-4 !py-2.5 !text-[11px]">
                 <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 Buat kuis baru

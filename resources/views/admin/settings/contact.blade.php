@@ -5,7 +5,10 @@
     <div>
         <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#17664e]">Pengaturan situs</p>
         <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-[#143e32] sm:text-[28px]">Link Hubungi admin</h1>
-        <p class="mt-1.5 text-xs text-slate-500">Atur tautan bantuan dan visibilitas card untuk role guru dan siswa. Card tidak ditampilkan untuk admin.</p>
+        <p class="mt-1.5 text-xs text-slate-500">
+            Satu tautan untuk semua bantuan admin: dipakai di halaman login dan card bantuan di sidebar guru/siswa.
+            Card tidak ditampilkan untuk admin.
+        </p>
     </div>
 
     <div class="card rounded-2xl border border-slate-100 p-5 shadow-sm sm:p-7">
@@ -32,6 +35,17 @@
                 <p class="mt-2 text-xs leading-relaxed text-slate-500">
                     Gunakan tautan HTTP/HTTPS (misalnya WhatsApp), alamat email dengan awalan <code>mailto:</code>, atau nomor telepon dengan awalan <code>tel:</code>.
                 </p>
+
+                <div class="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-4">
+                    <p class="text-[10px] font-bold uppercase tracking-[0.08em] text-[#17664e]">Tautan ini tampil di</p>
+                    <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-600">
+                        <li>Halaman login: <span class="font-bold text-[#17664e]">Hubungi admin sekolah</span></li>
+                        <li>Card bantuan sidebar guru &amp; siswa: <span class="font-bold text-[#17664e]">Hubungi admin</span></li>
+                    </ul>
+                    <a href="{{ $contactUrl }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex text-xs font-bold text-[#17664e] hover:underline">
+                        Uji tautan tersimpan
+                    </a>
+                </div>
             </div>
 
             @foreach ([
