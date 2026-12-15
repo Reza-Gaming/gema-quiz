@@ -51,6 +51,73 @@
         @media (hover: none) {
             .banner-nav__icon { opacity: .5; }
         }
+
+        /* Gambar banner bisa diklik untuk diperbesar. */
+        .banner-image-button {
+            position: relative;
+            z-index: 25;
+            display: block;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            cursor: zoom-in;
+        }
+        .banner-image-button img { transition: transform .25s ease; }
+        .banner-image-button:hover img { transform: scale(1.01); }
+
+        /* Pratinjau gambar banner (lightbox). */
+        .banner-lightbox {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            max-width: none;
+            max-height: none;
+            margin: 0;
+            padding: 1.5rem;
+            border: 0;
+            background: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .banner-lightbox:not([open]) { display: none; }
+        .banner-lightbox::backdrop {
+            background: rgba(6, 24, 18, .85);
+            -webkit-backdrop-filter: blur(2px);
+            backdrop-filter: blur(2px);
+        }
+        .banner-lightbox__image {
+            display: block;
+            width: auto;
+            height: auto;
+            max-width: 92vw;
+            max-height: 86vh;
+            border-radius: 1rem;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+        }
+        .banner-lightbox__close {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.5rem;
+            height: 2.5rem;
+            border: 0;
+            border-radius: 9999px;
+            background: rgba(12, 30, 24, .65);
+            color: #fff;
+            cursor: pointer;
+            transition: background .2s ease;
+        }
+        .banner-lightbox__close:hover { background: rgba(12, 30, 24, .9); }
+        .banner-lightbox__close:focus-visible {
+            outline: 2px solid #fff;
+            outline-offset: 2px;
+        }
+        .banner-lightbox:focus { outline: none; }
     </style>
 </head>
 <body class="min-h-screen bg-[#f8faf9] font-jakarta text-slate-800 antialiased selection:bg-[#17664e] selection:text-white">
@@ -134,9 +201,13 @@
                                 $frameClass = $frames[$b->image_ratio ?? '16:9'] ?? $frames['16:9'];
                             @endphp
                             <div class="mt-8 flex w-full justify-center">
-                                <img src="{{ asset('storage/' . $b->image_path) }}"
-                                     alt="{{ $b->title }}"
-                                     class="{{ $frameClass }} rounded-2xl object-cover shadow-lg ring-1 ring-white/15">
+                                <button type="button" class="banner-image-button"
+                                    @click="openPreview($event)"
+                                    aria-label="Perbesar gambar banner {{ $b->title }}">
+                                    <img src="{{ asset('storage/' . $b->image_path) }}"
+                                         alt="{{ $b->title }}"
+                                         class="{{ $frameClass }} rounded-2xl object-cover shadow-lg ring-1 ring-white/15">
+                                </button>
                             </div>
                         @endif
                     </div>
@@ -174,6 +245,15 @@
                     <span class="text-xs font-semibold text-emerald-200/70">SMK Pusat Keunggulan</span>
                 @endif
             </div>
+
+            {{-- Pratinjau gambar banner berukuran besar --}}
+            <dialog x-ref="preview" class="banner-lightbox" aria-label="Pratinjau gambar banner"
+                @close="onPreviewClosed" @click="onPreviewBackdrop">
+                <img :src="previewSrc" :alt="previewAlt" class="banner-lightbox__image">
+                <button type="button" class="banner-lightbox__close" @click="closePreview" aria-label="Tutup pratinjau">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </dialog>
         </aside>
 
         <!-- Right Form Section: Besar, Nyaman, Proporsional -->
@@ -333,6 +413,44 @@
                 selectSlide(event) {
                     this.active = Number(event.currentTarget.dataset.slideIndex);
                     this.start();
+                },
+                previewSrc: '',
+                previewAlt: '',
+                openPreview(event) {
+                    const img = event.currentTarget.querySelector('img');
+                    if (!img) return;
+
+                    this.previewSrc = img.currentSrc || img.src;
+                    this.previewAlt = img.alt || 'Gambar banner';
+                    this.stop();
+
+                    const dialog = this.$refs.preview;
+                    if (!dialog) return;
+
+                    if (typeof dialog.showModal === 'function') {
+                        dialog.showModal();
+                    } else {
+                        dialog.setAttribute('open', '');
+                    }
+                },
+                closePreview() {
+                    const dialog = this.$refs.preview;
+                    if (!dialog) return;
+
+                    if (typeof dialog.close === 'function') {
+                        dialog.close();
+                    } else {
+                        dialog.removeAttribute('open');
+                        this.start();
+                    }
+                },
+                onPreviewClosed() {
+                    this.start();
+                },
+                onPreviewBackdrop(event) {
+                    if (event.target === this.$refs.preview) {
+                        this.closePreview();
+                    }
                 },
                 get isCurrentSlide() {
                     return this.active === Number(this.$el.dataset.slideIndex);
