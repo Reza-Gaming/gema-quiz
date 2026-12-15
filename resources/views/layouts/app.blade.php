@@ -48,16 +48,22 @@
             </span>
         </a>
 
-        <a href="{{ route('account.edit') }}" class="mt-7 flex items-center gap-3 border-y border-slate-100 py-5 transition hover:opacity-80">
-            <span class="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e5f1e7] text-sm font-bold text-[#17664e]">
-                {{ $initials }}
-                <img src="{{ route('account.avatar') }}" alt="" class="absolute inset-0 h-full w-full object-cover" data-remove-on-error>
+        <a href="{{ route('account.edit') }}" class="sidebar-profile-link {{ request()->routeIs('account.*') ? 'is-active' : '' }}" title="Buka pengaturan akun">
+            <span class="sidebar-profile-head">
+                <span class="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e5f1e7] text-sm font-bold text-[#17664e]">
+                    {{ $initials }}
+                    <img src="{{ route('account.avatar') }}" alt="" class="absolute inset-0 h-full w-full object-cover" data-remove-on-error>
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate text-xs font-bold text-slate-800">{{ $authUser?->name }}</span>
+                    <span class="mt-1 block truncate text-[10px] text-slate-500">{{ $roleLabel }} • SMKS Gema Bangsa</span>
+                </span>
             </span>
-            <span class="min-w-0 flex-1">
-                <span class="block truncate text-xs font-bold text-slate-800">{{ $authUser?->name }}</span>
-                <span class="mt-1 block truncate text-[10px] text-slate-500">{{ $roleLabel }} • SMKS Gema Bangsa</span>
+            <span class="sidebar-profile-action">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.6 2.77-.08-.02a1.7 1.7 0 0 0-1.72.56l-.06.07h-3.2l-.04-.08a1.7 1.7 0 0 0-1.5-.94h-.1l-.08.02-1.6-2.77.06-.06A1.7 1.7 0 0 0 9.8 15l-.09-.04v-3.2l.08-.04a1.7 1.7 0 0 0 .94-1.5v-.1l-.02-.08 2.77-1.6.06.06a1.7 1.7 0 0 0 1.88.34l.04-.09h3.2l.04.08a1.7 1.7 0 0 0 1.5.94h.1l.08-.02 1.6 2.77-.06.06A1.7 1.7 0 0 0 21.6 15l-.09.04z" transform="translate(-2 -2)"/></svg>
+                <span>Pengaturan akun</span>
+                <svg class="sidebar-profile-action-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
             </span>
-            <svg class="h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.6 2.77-.08-.02a1.7 1.7 0 0 0-1.72.56l-.06.07h-3.2l-.04-.08a1.7 1.7 0 0 0-1.5-.94h-.1l-.08.02-1.6-2.77.06-.06A1.7 1.7 0 0 0 9.8 15l-.09-.04v-3.2l.08-.04a1.7 1.7 0 0 0 .94-1.5v-.1l-.02-.08 2.77-1.6.06.06a1.7 1.7 0 0 0 1.88.34l.04-.09h3.2l.04.08a1.7 1.7 0 0 0 1.5.94h.1l.08-.02 1.6 2.77-.06.06A1.7 1.7 0 0 0 21.6 15l-.09.04z" transform="translate(-2 -2)"/></svg>
         </a>
 
         <div class="mt-5 rounded-lg bg-[#edf4eb] px-3 py-2 text-[11px] font-semibold text-[#17664e]">{{ $roomLabel }}</div>
@@ -187,6 +193,19 @@
                     <svg x-show="mobileNavClosed" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     <svg x-show="mobileNav" x-cloak class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
+                <div class="hidden text-xs text-slate-500 sm:block">Tahun ajaran <span class="font-semibold text-slate-700">{{ $academicYear }}</span></div>
+                @unless($semesterFilterEnabled)
+                    <span class="hidden rounded-md bg-[#edf4eb] px-2.5 py-1 text-[10px] font-semibold text-[#17664e] sm:inline-flex">Semester {{ $academicSemester?->name ?? 'Belum diatur' }}</span>
+                @endunless
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2.5">
+                <a href="{{ route('notifications.index') }}" class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-50 hover:text-[#17664e]" aria-label="Notifikasi{{ $unreadNotifications > 0 ? ' ('.$unreadNotifications.' belum dibaca)' : '' }}">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                    @if($unreadNotifications > 0)
+                        <span class="absolute -right-0.5 -top-0.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-[18px] text-white">{{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}</span>
+                    @endif
+                </a>
                 @if($semesterFilterEnabled)
                     <form method="GET" action="{{ url()->current() }}" class="header-semester-form">
                         @foreach(request()->query() as $queryKey => $queryValue)
@@ -201,15 +220,13 @@
                             @endif
                         @endforeach
 
-                        <label for="header-semester" class="header-semester-label">
-                            Tahun ajaran <span>{{ $academicYear }}</span>
-                        </label>
                         <div class="header-semester-select-wrap">
                             <select
                                 id="header-semester"
                                 name="semester_id"
                                 class="header-semester-select"
                                 aria-label="Filter semester"
+                                title="Filter semester"
                                 @change="$el.form.requestSubmit()"
                             >
                                 <option value="" @selected($semesterFilterAllSelected || $semesterFilterId === null)>Semua periode</option>
@@ -227,43 +244,7 @@
                             <button type="submit" class="header-semester-submit">Terapkan</button>
                         </noscript>
                     </form>
-                @else
-                    <div class="hidden text-xs text-slate-500 sm:block">Tahun ajaran <span class="font-semibold text-slate-700">{{ $academicYear }}</span></div>
-                    <span class="hidden rounded-md bg-[#edf4eb] px-2.5 py-1 text-[10px] font-semibold text-[#17664e] sm:inline-flex">Semester {{ $academicSemester?->name ?? 'Belum diatur' }}</span>
                 @endif
-            </div>
-
-            <div class="flex items-center gap-1.5 sm:gap-2.5">
-                <a href="{{ route('notifications.index') }}" class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-50 hover:text-[#17664e]" aria-label="Notifikasi{{ $unreadNotifications > 0 ? ' ('.$unreadNotifications.' belum dibaca)' : '' }}">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-                    @if($unreadNotifications > 0)
-                        <span class="absolute -right-0.5 -top-0.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-[18px] text-white">{{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}</span>
-                    @endif
-                </a>
-                <div class="relative" @click.outside="userMenu = false">
-                <button type="button" @click="toggleUserMenu" class="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition hover:bg-slate-50" aria-haspopup="true" :aria-expanded="userMenu">
-                    <span class="hidden text-right sm:block">
-                        <span class="block max-w-[12rem] truncate text-xs font-bold text-slate-800">{{ $authUser?->name }}</span>
-                        <span class="mt-0.5 block text-[10px] text-slate-500">{{ $roleLabel }} • SMKS Gema Bangsa</span>
-                    </span>
-                    <span class="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#e5f1e7] text-xs font-bold text-[#17664e]">
-                        {{ $initials }}
-                        <img src="{{ route('account.avatar') }}" alt="" class="absolute inset-0 h-full w-full object-cover" data-remove-on-error>
-                    </span>
-                    <svg class="h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7 10 5 5 5-5"/></svg>
-                </button>
-                <div x-show="userMenu" x-cloak x-transition class="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-slate-700 shadow-xl">
-                    <div class="border-b border-slate-100 px-3.5 py-2.5">
-                        <p class="truncate text-sm font-bold text-slate-900">{{ $authUser?->name }}</p>
-                        <p class="truncate text-[11px] text-slate-500">{{ $authUser?->username }}</p>
-                    </div>
-                    <a href="{{ route('account.edit') }}" class="block px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Pengaturan akun</a>
-                    <form action="{{ route('logout') }}" method="POST">
-                        @csrf
-                        <button type="submit" class="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50">Keluar dari akun</button>
-                    </form>
-                </div>
-            </div>
             </div>
         </header>
 

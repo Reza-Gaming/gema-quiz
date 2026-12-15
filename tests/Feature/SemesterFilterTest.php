@@ -228,6 +228,8 @@ class SemesterFilterTest extends TestCase
             ]))
             ->assertOk()
             ->assertSee('id="header-semester"', false)
+            ->assertDontSee('Keluar dari akun')
+            ->assertSee('sidebar-profile-link', false)
             ->assertSee('Semua periode')
             ->assertSee('value="'.$this->oldSemester->id.'" selected', false)
             ->assertSee('name="class_id" value="'.$this->class->id.'"', false)

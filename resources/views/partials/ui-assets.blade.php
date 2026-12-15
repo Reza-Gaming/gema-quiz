@@ -43,6 +43,59 @@
     .sidebar-link.is-active { background: #17664e; color: #fff; box-shadow: 0 2px 5px rgba(23,102,78,.16); }
     .sidebar-link.is-active svg { color: #fff; }
 
+    /* ─── Sidebar: tombol pengaturan akun ─── */
+    .sidebar-profile-link {
+        display: flex;
+        flex-direction: column;
+        gap: .55rem;
+        margin-top: 1.5rem;
+        padding: .7rem .7rem .55rem;
+        border: 1px solid #cfe0d5;
+        border-radius: .85rem;
+        background: #f4faf6;
+        transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease, transform .15s ease;
+    }
+    .sidebar-profile-link:hover {
+        border-color: #9cc9b2;
+        background: #eef7f1;
+        box-shadow: 0 4px 12px rgba(23, 102, 78, .1);
+        transform: translateY(-1px);
+    }
+    .sidebar-profile-link:focus-visible {
+        outline: 2px solid #17664e;
+        outline-offset: 2px;
+    }
+    .sidebar-profile-link.is-active {
+        border-color: #17664e;
+        background: #eaf5ee;
+        box-shadow: 0 0 0 2px rgba(23, 102, 78, .08);
+    }
+    .sidebar-profile-head {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        min-width: 0;
+    }
+    .sidebar-profile-action {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        border-radius: .55rem;
+        background: #e3f1e8;
+        padding: .4rem .55rem;
+        font-size: .65rem;
+        font-weight: 700;
+        color: #17664e;
+        transition: background-color .15s ease, color .15s ease;
+    }
+    .sidebar-profile-action svg { width: .85rem; height: .85rem; flex: none; }
+    .sidebar-profile-action-arrow { margin-left: auto; }
+    .sidebar-profile-link:hover .sidebar-profile-action,
+    .sidebar-profile-link.is-active .sidebar-profile-action {
+        background: #17664e;
+        color: #fff;
+    }
+
     /* ─── Card ─── */
     .card {
         background: #ffffff;
@@ -168,12 +221,6 @@
         gap: 0.6rem;
         min-width: 0;
     }
-    .header-semester-label {
-        font-size: 0.75rem;
-        color: #64748b;
-        white-space: nowrap;
-    }
-    .header-semester-label span { font-weight: 600; color: #334155; }
     .header-semester-select-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
     .header-semester-select {
         appearance: none;
@@ -212,7 +259,6 @@
         cursor: pointer;
     }
     @media (max-width: 639px) {
-        .header-semester-label { display: none; }
         .header-semester-select { max-width: 12.5rem; }
     }
     @media (max-width: 400px) {
