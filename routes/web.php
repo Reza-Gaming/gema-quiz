@@ -146,6 +146,10 @@ Route::middleware(['auth', 'role:guru'])
         Route::get('/quizzes/{quiz}/questions/bulk-edit', [GuruQuestionController::class, 'bulkEdit'])->name('quizzes.questions.bulk-edit');
         Route::put('/quizzes/{quiz}/questions/bulk', [GuruQuestionController::class, 'bulkUpdate'])->name('quizzes.questions.bulk-update');
 
+        // Tambah Soal dari Bank Soal
+        Route::get('/quizzes/{quiz}/questions/bank', [GuruQuestionBankController::class, 'picker'])->name('quizzes.questions.bank');
+        Route::post('/quizzes/{quiz}/questions/bank', [GuruQuestionBankController::class, 'copySelected'])->name('quizzes.questions.bank.copy');
+
         // Import Soal dari Word (.docx)
         Route::get('/quizzes/{quiz}/questions/import', [GuruQuestionController::class, 'importForm'])->name('quizzes.questions.import');
         Route::post('/quizzes/{quiz}/questions/import', [GuruQuestionController::class, 'importPreview'])->name('quizzes.questions.import.preview');

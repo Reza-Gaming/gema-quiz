@@ -356,6 +356,21 @@ class NewFeaturesTest extends TestCase
         $this->assertNull($this->guru->fresh()->two_factor_confirmed_at);
     }
 
+    public function test_two_factor_setup_shows_copy_button_for_secret(): void
+    {
+        $this->actingAs($this->guru)
+            ->post(route('account.two-factor.enable'), ['password' => 'password'])
+            ->assertRedirect(route('account.edit'))
+            ->assertSessionHas('two_factor_setup');
+
+        $this->actingAs($this->guru)
+            ->get(route('account.edit'))
+            ->assertOk()
+            ->assertSee('id="copyTwoFactorSecret"', false)
+            ->assertSee('Salin kunci rahasia authenticator')
+            ->assertSee('data-two-factor-secret', false);
+    }
+
     public function test_student_cannot_enable_two_factor(): void
     {
         $this->actingAs($this->siswa)

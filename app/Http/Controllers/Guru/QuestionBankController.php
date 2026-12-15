@@ -7,6 +7,7 @@ use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\Subject;
 use App\Services\AuditLogger;
+use App\Services\QuestionWeightBalancer;
 use App\Services\SemesterFilter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -90,9 +91,133 @@ class QuestionBankController extends Controller
     }
 
     /**
+     * Tampilkan pilihan Bank Soal untuk menambahkan soal ke kuis tertentu.
+     */
+    public function picker(Request $request, Quiz $quiz): View|RedirectResponse
+    {
+        $user = Auth::user();
+        $this->authorizeTargetQuiz($quiz);
+
+        if ($quiz->attempts()->exists()) {
+            return redirect()->route('guru.quizzes.show', $quiz)
+                ->with('error', 'Soal tidak dapat ditambahkan karena kuis sudah memiliki riwayat pengerjaan siswa. Nilai historis harus tetap utuh.');
+        }
+
+        $quiz->loadMissing(['subject', 'schoolClass']);
+
+        $sourceQuizzesQuery = Quiz::query()->where('id', '!=', $quiz->id);
+        if ($user->role !== 'admin') {
+            $sourceQuizzesQuery->where('teacher_id', $user->id);
+        }
+        $sourceQuizzes = $sourceQuizzesQuery->get(['id', 'subject_id']);
+        $sourceQuizIds = $sourceQuizzes->pluck('id');
+
+        $subjects = Subject::whereIn('id', $sourceQuizzes->pluck('subject_id')->filter()->unique())
+            ->orderBy('name')
+            ->get();
+
+        $questionsQuery = Question::query()
+            ->whereIn('quiz_id', $sourceQuizIds)
+            ->with(['quiz.subject', 'quiz.schoolClass', 'options']);
+
+        if ($request->filled('search')) {
+            $questionsQuery->where('question_text', 'like', '%' . $request->query('search') . '%');
+        }
+
+        if ($request->filled('type')) {
+            $questionsQuery->where('type', $request->query('type'));
+        }
+
+        if ($request->filled('subject_id')) {
+            $questionsQuery->whereHas('quiz', fn ($query) => $query->where('subject_id', $request->query('subject_id')));
+        }
+
+        if ($request->filled('difficulty')) {
+            $questionsQuery->where('difficulty', $request->query('difficulty'));
+        }
+
+        $questions = $questionsQuery->latest()->paginate(15)->withQueryString();
+        $availableCount = Question::whereIn('quiz_id', $sourceQuizIds)->count();
+        $sourceQuizCount = $sourceQuizzes->count();
+        $pageQuestionIds = $questions->getCollection()->pluck('id')->values();
+
+        return view('guru.quizzes.questions.bank', compact(
+            'quiz',
+            'questions',
+            'subjects',
+            'availableCount',
+            'sourceQuizCount',
+            'pageQuestionIds'
+        ));
+    }
+
+    /**
+     * Salin beberapa butir soal terpilih dari Bank Soal ke kuis tujuan.
+     */
+    public function copySelected(Request $request, Quiz $quiz, QuestionWeightBalancer $weightBalancer): RedirectResponse
+    {
+        $user = Auth::user();
+        $this->authorizeTargetQuiz($quiz);
+
+        if ($quiz->attempts()->exists()) {
+            return back()->with('error', 'Soal tidak dapat ditambahkan karena kuis sudah memiliki riwayat pengerjaan siswa. Nilai historis harus tetap utuh.');
+        }
+
+        $validated = $request->validate([
+            'question_ids' => ['required', 'array', 'min:1'],
+            'question_ids.*' => ['integer', 'distinct'],
+        ], [
+            'question_ids.required' => 'Pilih minimal satu soal dari Bank Soal.',
+            'question_ids.min' => 'Pilih minimal satu soal dari Bank Soal.',
+            'question_ids.*.integer' => 'Pilihan soal tidak valid.',
+            'question_ids.*.distinct' => 'Soal yang sama tidak dapat dipilih lebih dari sekali.',
+        ]);
+
+        $questionIds = array_values(array_map('intval', $validated['question_ids']));
+        $questions = Question::with(['options', 'quiz'])
+            ->whereIn('id', $questionIds)
+            ->get();
+
+        if ($questions->count() !== count($questionIds)) {
+            return back()->withErrors(['question_ids' => 'Sebagian soal yang dipilih tidak ditemukan.']);
+        }
+
+        foreach ($questions as $question) {
+            if ($user->role !== 'admin' && $question->quiz?->teacher_id !== $user->id) {
+                abort(403, 'Anda tidak memiliki akses ke salah satu soal yang dipilih.');
+            }
+
+            if ((int) $question->quiz_id === (int) $quiz->id) {
+                return back()->withErrors(['question_ids' => 'Soal yang sudah berada di kuis ini tidak dapat ditambahkan lagi.']);
+            }
+        }
+
+        DB::transaction(function () use ($questions, $quiz, $weightBalancer) {
+            foreach ($questions as $question) {
+                $this->duplicateQuestion($question, $quiz);
+            }
+
+            $weightBalancer->rebalance($quiz);
+        });
+
+        $count = $questions->count();
+
+        AuditLogger::log(
+            'question.bank_add',
+            "Menambahkan {$count} soal dari Bank Soal ke kuis '{$quiz->title}'.",
+            $quiz,
+            ['source_question_ids' => $questions->pluck('id')->all(), 'target_quiz_id' => $quiz->id],
+        );
+
+        return redirect()->route('guru.quizzes.show', $quiz)
+            ->withFragment('questions')
+            ->with('success', "{$count} soal berhasil ditambahkan dari Bank Soal.");
+    }
+
+    /**
      * Salin butir soal (beserta pilihan jawabannya) ke paket kuis lain milik guru.
      */
-    public function copy(Request $request, Question $question): RedirectResponse
+    public function copy(Request $request, Question $question, QuestionWeightBalancer $weightBalancer): RedirectResponse
     {
         $user = Auth::user();
         $sourceQuiz = $question->quiz;
@@ -118,27 +243,16 @@ class QuestionBankController extends Controller
         }
 
         $targetQuiz = Quiz::findOrFail($validated['target_quiz_id']);
+
+        if ($targetQuiz->attempts()->exists()) {
+            return back()->with('error', 'Soal tidak dapat ditambahkan karena kuis tujuan sudah memiliki riwayat pengerjaan siswa. Nilai historis harus tetap utuh.');
+        }
+
         $question->load('options');
 
-        DB::transaction(function () use ($question, $targetQuiz) {
-            $copy = Question::create([
-                'quiz_id' => $targetQuiz->id,
-                'type' => $question->type,
-                'question_text' => $question->question_text,
-                'topic' => $question->topic,
-                'difficulty' => $question->difficulty,
-                'image_path' => $question->image_path,
-                'score_weight' => $question->score_weight,
-                'grading_guidelines' => $question->grading_guidelines,
-            ]);
-
-            foreach ($question->options as $option) {
-                $copy->options()->create([
-                    'option_label' => $option->option_label,
-                    'option_text' => $option->option_text,
-                    'is_correct' => $option->is_correct,
-                ]);
-            }
+        DB::transaction(function () use ($question, $targetQuiz, $weightBalancer) {
+            $this->duplicateQuestion($question, $targetQuiz);
+            $weightBalancer->rebalance($targetQuiz);
         });
 
         AuditLogger::log(
@@ -149,5 +263,37 @@ class QuestionBankController extends Controller
         );
 
         return back()->with('success', "Soal berhasil disalin ke kuis '{$targetQuiz->title}'.");
+    }
+
+    private function authorizeTargetQuiz(Quiz $quiz): void
+    {
+        if (Auth::user()->role !== 'admin' && $quiz->teacher_id !== Auth::id()) {
+            abort(403, 'Akses Ditolak: Anda bukan pembuat kuis ini.');
+        }
+    }
+
+    private function duplicateQuestion(Question $question, Quiz $targetQuiz): Question
+    {
+        $copy = Question::create([
+            'quiz_id' => $targetQuiz->id,
+            'type' => $question->type,
+            'question_text' => $question->question_text,
+            'topic' => $question->topic,
+            'difficulty' => $question->difficulty,
+            'image_path' => $question->image_path,
+            'score_weight' => $question->score_weight,
+            'grading_guidelines' => $question->grading_guidelines,
+            'rubric' => $question->rubric,
+        ]);
+
+        foreach ($question->options as $option) {
+            $copy->options()->create([
+                'option_label' => $option->option_label,
+                'option_text' => $option->option_text,
+                'is_correct' => $option->is_correct,
+            ]);
+        }
+
+        return $copy;
     }
 }

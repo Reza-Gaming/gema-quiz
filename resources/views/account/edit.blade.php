@@ -157,7 +157,16 @@
                         <div>
                             <p class="text-xs font-bold text-emerald-900">1. Masukkan kunci ini ke aplikasi authenticator</p>
                             <p class="mt-1 text-[11px] text-emerald-700">Pilih "masukkan kunci secara manual", lalu tempel kode di bawah.</p>
-                            <div class="mt-2 select-all break-all rounded-lg border border-emerald-200 bg-white px-3 py-2 font-mono text-sm font-bold tracking-wider text-[#17664e]">{{ $twoFactorSetup['secret'] }}</div>
+                            <div class="two-factor-secret-field">
+                                <div class="two-factor-secret-value select-all break-all font-mono text-sm font-bold tracking-wider text-[#17664e]">
+                                    <span data-two-factor-secret>{{ $twoFactorSetup['secret'] }}</span>
+                                </div>
+                                <button type="button" id="copyTwoFactorSecret" class="two-factor-copy-btn" aria-label="Salin kunci rahasia authenticator" title="Salin kunci rahasia">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                    <span data-copy-label>Salin</span>
+                                </button>
+                                <span id="twoFactorCopyStatus" class="sr-only" aria-live="polite"></span>
+                            </div>
                             <p class="mt-2 break-all text-[10px] text-slate-400">{{ $twoFactorSetup['uri'] }}</p>
                         </div>
                         <form action="{{ route('account.two-factor.confirm') }}" method="POST" class="space-y-3">
@@ -301,5 +310,71 @@
         avatarFilename.textContent = file.name;
         avatarFilename.classList.remove('hidden');
     });
+
+    const copySecretButton = document.getElementById('copyTwoFactorSecret');
+    if (copySecretButton) {
+        const secretField = copySecretButton.closest('.two-factor-secret-field');
+        const secretValue = secretField.querySelector('[data-two-factor-secret]');
+        const copyLabel = copySecretButton.querySelector('[data-copy-label]');
+        const copyStatus = document.getElementById('twoFactorCopyStatus');
+        let copyResetTimer = null;
+
+        const markSecretCopied = () => {
+            clearTimeout(copyResetTimer);
+            copySecretButton.classList.add('is-copied');
+            copyLabel.textContent = 'Tersalin';
+            copyStatus.textContent = 'Kunci rahasia berhasil disalin.';
+            copyResetTimer = setTimeout(() => {
+                copySecretButton.classList.remove('is-copied');
+                copyLabel.textContent = 'Salin';
+                copyStatus.textContent = '';
+            }, 2000);
+        };
+
+        const fallbackCopySecret = (text) => {
+            const helper = document.createElement('textarea');
+            helper.value = text;
+            helper.setAttribute('readonly', '');
+            helper.className = 'sr-only';
+            document.body.appendChild(helper);
+            helper.select();
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (error) {
+                copied = false;
+            }
+            helper.remove();
+            return copied;
+        };
+
+        copySecretButton.addEventListener('click', async () => {
+            const text = (secretValue?.textContent || '').trim();
+            if (!text) return;
+
+            let copied = false;
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copied = true;
+                } catch (error) {
+                    copied = false;
+                }
+            }
+            if (!copied) copied = fallbackCopySecret(text);
+
+            if (copied) {
+                markSecretCopied();
+            } else {
+                copyLabel.textContent = 'Gagal';
+                copyStatus.textContent = 'Gagal menyalin kunci. Silakan salin secara manual.';
+                clearTimeout(copyResetTimer);
+                copyResetTimer = setTimeout(() => {
+                    copyLabel.textContent = 'Salin';
+                    copyStatus.textContent = '';
+                }, 2000);
+            }
+        });
+    }
 </script>
 @endsection

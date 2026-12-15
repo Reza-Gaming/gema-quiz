@@ -601,6 +601,10 @@
                     <span>Edit Semua Soal</span>
                 </a>
             @endif
+            <a href="{{ route('guru.quizzes.questions.bank', $quiz) }}" class="inline-flex items-center space-x-2 px-4 py-2 bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold shadow-sm transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 19.5A2.5 2.5 0 016.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+                <span>Dari Bank Soal</span>
+            </a>
             <a href="{{ route('guru.quizzes.questions.import', $quiz) }}" class="inline-flex items-center space-x-2 px-4 py-2 bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold shadow-sm transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
                 <span>Import Word</span>
@@ -619,7 +623,7 @@
             </div>
             <h3 class="font-bold text-slate-800 text-sm">Belum Ada Soal</h3>
             <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">Kuis ini belum memiliki soal pilihan ganda maupun esai. Tambahkan butir soal sebelum menerbitkan kuis.</p>
-            <p class="mt-4 text-xs text-slate-500">Gunakan tombol <span class="font-semibold text-[#17664e]">Tambah Soal</span> atau <span class="font-semibold text-[#17664e]">Import Word</span> di atas untuk memulai.</p>
+            <p class="mt-4 text-xs text-slate-500">Gunakan tombol <span class="font-semibold text-[#17664e]">Dari Bank Soal</span>, <span class="font-semibold text-[#17664e]">Tambah Soal</span>, atau <span class="font-semibold text-[#17664e]">Import Word</span> di atas untuk memulai.</p>
         </div>
     @else
         <!-- Questions List -->

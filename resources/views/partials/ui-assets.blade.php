@@ -878,6 +878,126 @@
         .cs-class-grid { grid-template-columns: 1fr; }
     }
 
+    /* ─── Bank Soal: pemilih soal untuk kuis ─── */
+    .bank-picker-mini-btn {
+        border: 1px solid #dbe6df;
+        border-radius: .55rem;
+        background: #f6faf7;
+        padding: .35rem .6rem;
+        font-size: .65rem;
+        font-weight: 700;
+        color: #17664e;
+        cursor: pointer;
+        transition: background-color .15s ease, border-color .15s ease;
+    }
+    .bank-picker-mini-btn:hover { background: #e6f3ea; border-color: #9cc9b2; }
+    .bank-picker-mini-btn:focus-visible { outline: 2px solid #17664e; outline-offset: 2px; }
+    .bank-picker-list {
+        display: flex;
+        flex-direction: column;
+        gap: .6rem;
+        padding: 1rem;
+    }
+    .bank-picker-item {
+        display: flex;
+        align-items: flex-start;
+        gap: .7rem;
+        border: 1px solid #e2e8f0;
+        border-radius: .85rem;
+        background: #fff;
+        padding: .8rem .9rem;
+        cursor: pointer;
+        transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+    }
+    .bank-picker-item:hover {
+        border-color: #9cc9b2;
+        background: #f8fcf9;
+        box-shadow: 0 2px 8px rgba(23, 102, 78, .06);
+    }
+    .bank-picker-item:has(.bank-picker-check:checked) {
+        border-color: #17664e;
+        background: #f1f9f4;
+        box-shadow: 0 0 0 2px rgba(23, 102, 78, .08);
+    }
+    .bank-picker-check {
+        width: 1rem;
+        height: 1rem;
+        margin-top: .15rem;
+        flex: none;
+        accent-color: #17664e;
+        cursor: pointer;
+    }
+    .bank-picker-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .bank-picker-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .35rem .65rem;
+        font-size: .65rem;
+        font-weight: 600;
+        color: #64748b;
+    }
+    .bank-picker-text {
+        margin-top: .35rem;
+        font-size: .78rem;
+        font-weight: 500;
+        line-height: 1.55;
+        color: #1e293b;
+        white-space: pre-line;
+    }
+    .bank-picker-submitbar {
+        position: sticky;
+        bottom: 1rem;
+        z-index: 10;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        border: 1px solid #cfe0d5;
+        border-radius: .9rem;
+        background: #fff;
+        padding: .85rem 1rem;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, .08);
+    }
+
+    /* ─── 2FA: tombol salin kunci rahasia ─── */
+    .two-factor-secret-field {
+        display: flex;
+        align-items: stretch;
+        gap: .5rem;
+        margin-top: .5rem;
+    }
+    .two-factor-secret-value {
+        flex: 1;
+        min-width: 0;
+        border: 1px solid #a7f3d0;
+        border-radius: .5rem;
+        background: #fff;
+        padding: .5rem .75rem;
+        word-break: break-all;
+    }
+    .two-factor-copy-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .35rem;
+        flex: none;
+        border: 1px solid #a7f3d0;
+        border-radius: .5rem;
+        background: #ecfdf5;
+        padding: .45rem .7rem;
+        font-size: .7rem;
+        font-weight: 700;
+        color: #17664e;
+        cursor: pointer;
+        transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .two-factor-copy-btn:hover { background: #d1fae5; border-color: #6ee7b7; }
+    .two-factor-copy-btn.is-copied { background: #17664e; border-color: #17664e; color: #fff; }
+    .two-factor-copy-btn:focus-visible { outline: 2px solid #17664e; outline-offset: 2px; }
+    .two-factor-copy-btn svg { width: .9rem; height: .9rem; flex: none; }
+
     /* ─── Responsive reduced motion ─── */
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
