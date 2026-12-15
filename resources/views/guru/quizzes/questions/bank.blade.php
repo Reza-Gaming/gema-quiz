@@ -51,18 +51,20 @@
                 @endforeach
             </select>
         </div>
-        <div class="lg:w-44">
-            <label for="difficulty" class="form-label">Kesulitan</label>
-            <select id="difficulty" name="difficulty" class="form-select">
-                <option value="">Semua tingkat</option>
-                <option value="easy" @selected(request('difficulty') === 'easy')>Mudah</option>
-                <option value="medium" @selected(request('difficulty') === 'medium')>Sedang</option>
-                <option value="hard" @selected(request('difficulty') === 'hard')>Sukar</option>
+        <div class="lg:w-52">
+            <label for="quiz_id" class="form-label">Asal kuis</label>
+            <select id="quiz_id" name="quiz_id" class="form-select">
+                <option value="">Semua kuis</option>
+                @foreach($sourceQuizzes as $sourceQuiz)
+                    <option value="{{ $sourceQuiz->id }}" @selected((string) request('quiz_id') === (string) $sourceQuiz->id)>
+                        {{ \Illuminate\Support\Str::limit($sourceQuiz->title, 44) }}{{ $sourceQuiz->schoolClass ? ' — ' . $sourceQuiz->schoolClass->name : '' }}
+                    </option>
+                @endforeach
             </select>
         </div>
         <div class="flex gap-2">
             <button type="submit" class="btn btn-primary">Terapkan</button>
-            @if(request()->hasAny(['search', 'type', 'subject_id', 'difficulty']))
+            @if(request()->hasAny(['search', 'type', 'subject_id', 'quiz_id']))
                 <a href="{{ route('guru.quizzes.questions.bank', $quiz) }}" class="btn btn-secondary">Reset</a>
             @endif
         </div>

@@ -64,10 +64,12 @@ class QuestionBankPickerTest extends TestCase
     {
         $target = $this->createQuiz(['title' => 'Kuis Tujuan']);
         $source = $this->createQuiz(['title' => 'Kuis Sumber']);
+        $secondSource = $this->createQuiz(['title' => 'Kuis Sumber Dua']);
         $other = $this->createQuiz(['title' => 'Kuis Guru Lain', 'teacher_id' => $this->otherGuru->id]);
 
         $this->createQuestion($target, ['question_text' => 'Soal yang sudah ada di kuis tujuan.']);
         $this->createQuestion($source, ['question_text' => 'Soal bank sumber yang bisa dipilih.']);
+        $this->createQuestion($secondSource, ['question_text' => 'Soal dari kuis sumber kedua.']);
         $this->createQuestion($other, ['question_text' => 'Soal rahasia guru lain.']);
 
         $this->actingAs($this->guru)
@@ -80,9 +82,20 @@ class QuestionBankPickerTest extends TestCase
             ->get(route('guru.quizzes.questions.bank', $target))
             ->assertOk()
             ->assertSee('Tambah Soal dari Bank Soal')
+            ->assertSee('Asal kuis')
+            ->assertSee('name="quiz_id"', false)
+            ->assertDontSee('name="difficulty"', false)
+            ->assertSee('Kuis Sumber Dua')
             ->assertSee('Soal bank sumber yang bisa dipilih.')
+            ->assertSee('Soal dari kuis sumber kedua.')
             ->assertDontSee('Soal yang sudah ada di kuis tujuan.')
             ->assertDontSee('Soal rahasia guru lain.');
+
+        $this->actingAs($this->guru)
+            ->get(route('guru.quizzes.questions.bank', ['quiz' => $target, 'quiz_id' => $source->id]))
+            ->assertOk()
+            ->assertSee('Soal bank sumber yang bisa dipilih.')
+            ->assertDontSee('Soal dari kuis sumber kedua.');
     }
 
     public function test_teacher_can_copy_selected_bank_questions_and_weights_are_balanced(): void

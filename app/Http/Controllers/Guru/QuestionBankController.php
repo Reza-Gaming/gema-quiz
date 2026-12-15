@@ -109,7 +109,10 @@ class QuestionBankController extends Controller
         if ($user->role !== 'admin') {
             $sourceQuizzesQuery->where('teacher_id', $user->id);
         }
-        $sourceQuizzes = $sourceQuizzesQuery->get(['id', 'subject_id']);
+        $sourceQuizzes = $sourceQuizzesQuery
+            ->with('schoolClass')
+            ->orderBy('title')
+            ->get(['id', 'subject_id', 'class_id', 'title']);
         $sourceQuizIds = $sourceQuizzes->pluck('id');
 
         $subjects = Subject::whereIn('id', $sourceQuizzes->pluck('subject_id')->filter()->unique())
@@ -132,8 +135,8 @@ class QuestionBankController extends Controller
             $questionsQuery->whereHas('quiz', fn ($query) => $query->where('subject_id', $request->query('subject_id')));
         }
 
-        if ($request->filled('difficulty')) {
-            $questionsQuery->where('difficulty', $request->query('difficulty'));
+        if ($request->filled('quiz_id')) {
+            $questionsQuery->where('quiz_id', $request->query('quiz_id'));
         }
 
         $questions = $questionsQuery->latest()->paginate(15)->withQueryString();
@@ -145,6 +148,7 @@ class QuestionBankController extends Controller
             'quiz',
             'questions',
             'subjects',
+            'sourceQuizzes',
             'availableCount',
             'sourceQuizCount',
             'pageQuestionIds'
