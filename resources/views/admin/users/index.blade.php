@@ -130,7 +130,11 @@
                         </td>
                         <td class="text-right">
                             <div class="flex items-center justify-end gap-3">
-                                <a href="{{ route('admin.users.edit', $user) }}" class="text-xs font-semibold text-brand-700 hover:text-brand-900">Edit</a>
+                                <button type="button"
+                                        data-edit-user="{{ $user->id }}"
+                                        aria-haspopup="dialog"
+                                        aria-controls="edit-user-modal-{{ $user->id }}"
+                                        class="text-xs font-semibold text-brand-700 hover:text-brand-900">Edit</button>
                                 @if(auth()->id() !== $user->id)
                                     <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
                                           data-confirm="Hapus pengguna {{ $user->name }}?">
@@ -160,5 +164,172 @@
         </div>
         @endif
     </div>
+
+    {{-- Modal edit pengguna --}}
+    @foreach($users as $user)
+        @php
+            $isEditedUser = (string) old('edit_user_id') === (string) $user->id;
+            $currentClassId = $semester
+                ? $user->classEnrollments->first()?->class_id
+                : $user->classes->first()?->id;
+            $selectedRole = $isEditedUser ? old('role', $user->role) : $user->role;
+            $selectedClassId = $isEditedUser ? old('class_id', $currentClassId) : $currentClassId;
+            $isActive = $isEditedUser ? (bool) old('is_active') : (bool) $user->is_active;
+        @endphp
+        <dialog id="edit-user-modal-{{ $user->id }}"
+                class="edit-user-dialog"
+                data-edit-user-dialog
+                aria-labelledby="edit-user-title-{{ $user->id }}"
+                @if($isEditedUser && $errors->any()) data-auto-open="true" @endif>
+            <div class="edit-user-dialog-card">
+                <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#17664e]">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        </span>
+                        <div>
+                            <h2 id="edit-user-title-{{ $user->id }}" class="text-base font-extrabold text-slate-800">Edit Pengguna</h2>
+                            <p class="mt-0.5 text-[11px] text-slate-400">{{ $user->name }} &bull; {{ $user->username }}</p>
+                        </div>
+                    </div>
+                    <button type="button" data-close-edit-user class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup pop up edit pengguna">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <form action="{{ route('admin.users.update', $user) }}" method="POST" class="mt-4 space-y-4"
+                      x-data="userRoleForm" data-role="{{ $selectedRole }}">
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="edit_user_id" value="{{ $user->id }}">
+
+                    @if($isEditedUser && $errors->any())
+                        <div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                            <ul class="list-inside list-disc space-y-0.5">
+                                @foreach($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="edit-role-{{ $user->id }}" class="form-label">Peran (Role) <span class="text-rose-500">*</span></label>
+                            <select id="edit-role-{{ $user->id }}" name="role" x-model="role" required class="form-select">
+                                <option value="siswa" @selected($selectedRole === 'siswa')>Siswa</option>
+                                <option value="guru" @selected($selectedRole === 'guru')>Guru</option>
+                                <option value="admin" @selected($selectedRole === 'admin')>Administrator</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="edit-active-{{ $user->id }}" class="form-label">Status akun</label>
+                            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700">
+                                <input id="edit-active-{{ $user->id }}" type="checkbox" name="is_active" value="1" @checked($isActive)
+                                       class="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-600">
+                                <span>Akun aktif (dapat login)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="edit-name-{{ $user->id }}" class="form-label">Nama Lengkap <span class="text-rose-500">*</span></label>
+                        <input id="edit-name-{{ $user->id }}" type="text" name="name" required maxlength="255"
+                               value="{{ $isEditedUser ? old('name', $user->name) : $user->name }}" class="form-input">
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="edit-username-{{ $user->id }}" class="form-label">Username <span class="text-rose-500">*</span></label>
+                            <input id="edit-username-{{ $user->id }}" type="text" name="username" required maxlength="50"
+                                   value="{{ $isEditedUser ? old('username', $user->username) : $user->username }}" class="form-input">
+                        </div>
+                        <div>
+                            <label for="edit-email-{{ $user->id }}" class="form-label">Email</label>
+                            <input id="edit-email-{{ $user->id }}" type="email" name="email" maxlength="255"
+                                   value="{{ $isEditedUser ? old('email', $user->email) : $user->email }}" class="form-input">
+                        </div>
+                        <div>
+                            <label for="edit-nis-{{ $user->id }}" class="form-label">NIS <span class="text-slate-400 font-normal normal-case text-xs">(opsional)</span></label>
+                            <input id="edit-nis-{{ $user->id }}" type="text" name="nis" inputmode="numeric" pattern="[0-9]*" maxlength="30"
+                                   value="{{ $isEditedUser ? old('nis', $user->nis) : $user->nis }}" placeholder="Contoh: 2026001" class="form-input">
+                        </div>
+                        <div>
+                            <label for="edit-nism-{{ $user->id }}" class="form-label">NISM <span class="text-slate-400 font-normal normal-case text-xs">(opsional)</span></label>
+                            <input id="edit-nism-{{ $user->id }}" type="text" name="nism" inputmode="numeric" pattern="[0-9]*" maxlength="30"
+                                   value="{{ $isEditedUser ? old('nism', $user->nism) : $user->nism }}" placeholder="Contoh: 0012345678" class="form-input">
+                        </div>
+                    </div>
+
+                    <div x-show="isStudent" x-cloak>
+                        <label for="edit-class-{{ $user->id }}" class="form-label">Kelas Siswa</label>
+                        <select id="edit-class-{{ $user->id }}" name="class_id" class="form-select">
+                            <option value="">-- Tidak Terhubung ke Kelas --</option>
+                            @foreach($classes as $class)
+                                <option value="{{ $class->id }}" @selected((string) $selectedClassId === (string) $class->id)>
+                                    {{ $class->name }} ({{ $class->academic_year }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="edit-password-{{ $user->id }}" class="form-label">Password Baru <span class="text-slate-400 font-normal normal-case text-xs">(kosongkan jika tidak diubah)</span></label>
+                            <input id="edit-password-{{ $user->id }}" type="password" name="password" autocomplete="new-password"
+                                   placeholder="Biarkan kosong jika tidak diubah" class="form-input">
+                        </div>
+                        <div>
+                            <label for="edit-password-confirmation-{{ $user->id }}" class="form-label">Konfirmasi Password Baru</label>
+                            <input id="edit-password-confirmation-{{ $user->id }}" type="password" name="password_confirmation" autocomplete="new-password"
+                                   placeholder="Ulangi password baru" class="form-input">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+                        <button type="button" data-close-edit-user class="btn btn-secondary">Batal</button>
+                        <button type="submit" class="btn btn-primary">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                            Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+    @endforeach
 </div>
+
+<script nonce="{{ Vite::cspNonce() }}">
+(function () {
+    var dialogs = Array.prototype.slice.call(document.querySelectorAll('[data-edit-user-dialog]'));
+
+    dialogs.forEach(function (dialog) {
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) {
+                dialog.close();
+            }
+        });
+
+        dialog.querySelectorAll('[data-close-edit-user]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                dialog.close();
+            });
+        });
+
+        if (dialog.getAttribute('data-auto-open') === 'true') {
+            dialog.showModal();
+        }
+    });
+
+    document.querySelectorAll('[data-edit-user]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var dialog = document.getElementById('edit-user-modal-' + button.getAttribute('data-edit-user'));
+
+            if (dialog && !dialog.open) {
+                dialog.showModal();
+            }
+        });
+    });
+})();
+</script>
 @endsection

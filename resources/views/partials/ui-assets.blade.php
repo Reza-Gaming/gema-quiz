@@ -998,6 +998,35 @@
     .two-factor-copy-btn:focus-visible { outline: 2px solid #17664e; outline-offset: 2px; }
     .two-factor-copy-btn svg { width: .9rem; height: .9rem; flex: none; }
 
+    /* Dialog pop up edit pengguna admin */
+    .edit-user-dialog {
+        width: calc(100% - 2rem);
+        max-width: 42rem;
+        max-height: calc(100vh - 2rem);
+        margin: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 1rem;
+        background: transparent;
+        color: inherit;
+        overflow: visible;
+    }
+    .edit-user-dialog::backdrop {
+        background: rgba(2, 6, 23, .5);
+        backdrop-filter: blur(4px);
+    }
+    .edit-user-dialog-card {
+        max-height: calc(100vh - 2rem);
+        overflow-y: auto;
+        border-radius: 1rem;
+        background: #fff;
+        padding: 1.25rem;
+        box-shadow: 0 25px 50px -12px rgba(2, 6, 23, .35), 0 0 0 1px rgba(15, 23, 42, .08);
+    }
+    @media (min-width: 640px) {
+        .edit-user-dialog-card { padding: 1.5rem; }
+    }
+
     /* ─── Responsive reduced motion ─── */
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
