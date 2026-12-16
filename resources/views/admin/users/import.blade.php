@@ -20,7 +20,7 @@
                     <label for="import-file" class="form-label">Berkas CSV *</label>
                     <input id="import-file" type="file" name="file" accept=".csv,text/csv" required class="form-input">
                     @error('file')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
-                    <p class="mt-1 text-[11px] text-slate-400">Maksimal 2 MB. Gunakan pemisah koma.</p>
+                    <p class="mt-1 text-[11px] text-slate-400">Maksimal 2 MB. Pemisah koma atau titik koma (;).</p>
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-2">

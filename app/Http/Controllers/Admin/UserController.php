@@ -111,8 +111,12 @@ class UserController extends Controller
             return back()->with('error', 'Berkas tidak dapat dibaca.');
         }
 
+        $firstLine = fgets($handle);
+        $delimiter = $this->detectCsvDelimiter($firstLine === false ? '' : $firstLine);
+        rewind($handle);
+
         $raw = [];
-        while (($line = fgetcsv($handle)) !== false) {
+        while (($line = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
             $raw[] = $line;
         }
         fclose($handle);
@@ -271,6 +275,41 @@ class UserController extends Controller
         return redirect()->route('admin.users.index', ['role' => 'siswa'])
             ->with('success', $message)
             ->with('import_errors', array_slice($errors, 0, 50));
+    }
+
+    /**
+     * Deteksi pemisah kolom CSV dari baris pertama (koma, titik koma, tab, atau pipa).
+     */
+    private function detectCsvDelimiter(string $line): string
+    {
+        $counts = [',' => 0, ';' => 0, "\t" => 0, '|' => 0];
+        $inQuotes = false;
+        $length = strlen($line);
+
+        for ($i = 0; $i < $length; $i++) {
+            $char = $line[$i];
+
+            if ($char === '"') {
+                if ($inQuotes && $i + 1 < $length && $line[$i + 1] === '"') {
+                    $i++;
+
+                    continue;
+                }
+
+                $inQuotes = ! $inQuotes;
+
+                continue;
+            }
+
+            if (! $inQuotes && isset($counts[$char])) {
+                $counts[$char]++;
+            }
+        }
+
+        arsort($counts);
+        $best = array_key_first($counts);
+
+        return ($counts[$best] ?? 0) > 0 ? $best : ',';
     }
 
     public function store(Request $request): RedirectResponse
