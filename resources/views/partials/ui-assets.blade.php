@@ -1054,6 +1054,65 @@
     }
     .status-switch a:focus-visible { outline: 2px solid #17664e; outline-offset: 2px; }
 
+    /* Pop up konfirmasi hapus backup database */
+    .confirm-dialog {
+        width: calc(100% - 2rem);
+        max-width: 26rem;
+        margin: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 1rem;
+        background: transparent;
+        color: inherit;
+        overflow: visible;
+    }
+    .confirm-dialog::backdrop {
+        background: rgba(2, 6, 23, .5);
+        backdrop-filter: blur(4px);
+    }
+    .confirm-dialog-card {
+        border-radius: 1rem;
+        background: #fff;
+        padding: 1.35rem;
+        text-align: center;
+        box-shadow: 0 25px 50px -12px rgba(2, 6, 23, .35), 0 0 0 1px rgba(15, 23, 42, .08);
+    }
+    .confirm-dialog-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        margin: 0 auto .85rem;
+        border-radius: 999px;
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+    .confirm-dialog-icon svg { width: 1.4rem; height: 1.4rem; }
+    .confirm-dialog-title {
+        font-size: .98rem;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .confirm-dialog-text {
+        margin-top: .4rem;
+        font-size: .78rem;
+        line-height: 1.5;
+        color: #64748b;
+    }
+    .confirm-dialog-text strong {
+        color: #0f172a;
+        font-weight: 700;
+        word-break: break-all;
+    }
+    .confirm-dialog-actions {
+        display: flex;
+        justify-content: center;
+        gap: .5rem;
+        margin-top: 1.1rem;
+    }
+    .confirm-dialog-actions .btn { flex: 1 1 0; justify-content: center; }
+
     /* ─── Responsive reduced motion ─── */
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {

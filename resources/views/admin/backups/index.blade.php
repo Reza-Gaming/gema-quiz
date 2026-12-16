@@ -56,7 +56,8 @@
                                 <td class="text-right">
                                     <div class="flex items-center justify-end gap-2">
                                         <a href="{{ route('admin.backups.download', ['file' => $backup['filename']]) }}" class="btn btn-secondary !px-3 !py-1.5 !text-[11px]">Unduh</a>
-                                        <form action="{{ route('admin.backups.destroy') }}" method="POST" data-confirm-submit="Hapus file backup ini?">
+                                        <form action="{{ route('admin.backups.destroy') }}" method="POST"
+                                              data-delete-backup-form="{{ $backup['filename'] }}">
                                             @csrf
                                             @method('DELETE')
                                             <input type="hidden" name="file" value="{{ $backup['filename'] }}">
@@ -71,5 +72,108 @@
             </div>
         @endif
     </div>
+
+    <dialog id="backup-delete-dialog" class="confirm-dialog"
+            aria-labelledby="backup-delete-title" aria-describedby="backup-delete-desc">
+        <div class="confirm-dialog-card">
+            <div class="confirm-dialog-icon" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                          d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+                </svg>
+            </div>
+            <h2 id="backup-delete-title" class="confirm-dialog-title">Hapus file backup?</h2>
+            <p id="backup-delete-desc" class="confirm-dialog-text">
+                File <strong data-backup-delete-name>backup ini</strong> akan dihapus permanen dan tidak bisa dikembalikan.
+                Unduh dulu jika masih diperlukan.
+            </p>
+            <div class="confirm-dialog-actions">
+                <button type="button" class="btn btn-secondary" data-backup-delete-cancel>Batal</button>
+                <button type="button" class="btn btn-danger" data-backup-delete-confirm>Ya, hapus</button>
+            </div>
+        </div>
+    </dialog>
 </div>
+
+<script nonce="{{ Vite::cspNonce() }}">
+(function () {
+    var dialog = document.getElementById('backup-delete-dialog');
+
+    if (!dialog) {
+        return;
+    }
+
+    var nameTarget = dialog.querySelector('[data-backup-delete-name]');
+    var confirmButton = dialog.querySelector('[data-backup-delete-confirm]');
+    var cancelButton = dialog.querySelector('[data-backup-delete-cancel]');
+    var pendingForm = null;
+
+    var openDialog = function () {
+        if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute('open', '');
+        }
+
+        if (cancelButton) {
+            cancelButton.focus();
+        }
+    };
+
+    var closeDialog = function () {
+        pendingForm = null;
+
+        if (typeof dialog.close === 'function') {
+            dialog.close();
+        } else {
+            dialog.removeAttribute('open');
+        }
+    };
+
+    document.querySelectorAll('[data-delete-backup-form]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            pendingForm = form;
+
+            if (nameTarget) {
+                nameTarget.textContent = form.getAttribute('data-delete-backup-form') || 'backup ini';
+            }
+
+            openDialog();
+        });
+    });
+
+    if (cancelButton) {
+        cancelButton.addEventListener('click', closeDialog);
+    }
+
+    if (confirmButton) {
+        confirmButton.addEventListener('click', function () {
+            var form = pendingForm;
+            pendingForm = null;
+
+            if (typeof dialog.close === 'function') {
+                dialog.close();
+            } else {
+                dialog.removeAttribute('open');
+            }
+
+            if (form) {
+                form.submit();
+            }
+        });
+    }
+
+    dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) {
+            closeDialog();
+        }
+    });
+
+    dialog.addEventListener('cancel', function (event) {
+        event.preventDefault();
+        closeDialog();
+    });
+})();
+</script>
 @endsection
