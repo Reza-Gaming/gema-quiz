@@ -22,6 +22,17 @@
         </div>
     </div>
 
+    @php
+        $currentFilters = array_filter([
+            'role' => $role ?: null,
+            'search' => $search,
+            'class_id' => $role === 'siswa' ? $classId : null,
+            'semester_id' => $role === 'siswa' ? $selectedSemester?->id : null,
+            'academic_year_id' => $role === 'siswa' ? $selectedYearId : null,
+            'status' => $status,
+        ]);
+    @endphp
+
     {{-- Filter & search --}}
     <div class="card space-y-4 p-4 sm:p-5">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -32,6 +43,9 @@
                     'role' => $val ?: null,
                     'search' => request('search'),
                     'class_id' => $val === 'siswa' && $role === 'siswa' ? $classId : null,
+                    'semester_id' => $val === 'siswa' && $role === 'siswa' ? $selectedSemester?->id : null,
+                    'academic_year_id' => $val === 'siswa' && $role === 'siswa' ? $selectedYearId : null,
+                    'status' => $status,
                 ])) }}"
                    class="rounded-lg px-3.5 py-2 text-xs font-semibold transition
                    {{ ($role ?? '') === $val ? 'bg-brand-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}">
@@ -41,20 +55,64 @@
             </div>
         </div>
 
+        <div class="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Status akun</p>
+            <div class="status-switch" role="group" aria-label="Filter status akun">
+                <a href="{{ route('admin.users.index', $currentFilters) }}"
+                   class="{{ $status === null ? 'is-active' : '' }}"
+                   @if($status === null) aria-current="true" @endif>Semua</a>
+                <a href="{{ route('admin.users.index', array_merge($currentFilters, ['status' => 'aktif'])) }}"
+                   class="{{ $status === 'aktif' ? 'is-active' : '' }}"
+                   @if($status === 'aktif') aria-current="true" @endif>Aktif</a>
+                <a href="{{ route('admin.users.index', array_merge($currentFilters, ['status' => 'nonaktif'])) }}"
+                   class="{{ $status === 'nonaktif' ? 'is-active' : '' }}"
+                   @if($status === 'nonaktif') aria-current="true" @endif>Non-aktif</a>
+            </div>
+        </div>
+
         <div class="border-t border-slate-100 pt-4">
             <form action="{{ route('admin.users.index') }}" method="GET"
-                  class="grid grid-cols-1 gap-3 {{ $role === 'siswa' ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-[minmax(0,1fr)_auto]' }}">
+                  class="grid grid-cols-1 gap-3 sm:grid-cols-2 {{ $role === 'siswa' ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.25fr)_auto]' : 'xl:grid-cols-[minmax(0,1fr)_auto]' }}">
                 @if(!empty($role))
                     <input type="hidden" name="role" value="{{ $role }}">
+                @endif
+                @if($status)
+                    <input type="hidden" name="status" value="{{ $status }}">
                 @endif
                 @if($role === 'siswa')
                     <div>
                         <label for="user-class-filter" class="mb-1.5 block text-[11px] font-semibold text-slate-600">Kelas siswa</label>
                         <select id="user-class-filter" name="class_id" aria-label="Filter kelas" class="form-select h-10">
                             <option value="">Semua kelas</option>
-                            @foreach($classes as $class)
-                                <option value="{{ $class->id }}" @selected((string) $classId === (string) $class->id)>
-                                    {{ $class->name }}
+                            @foreach($filterClasses as $class)
+                                <option value="{{ $class->id }}"
+                                        data-academic-year="{{ $class->academic_year_id }}"
+                                        @selected((string) $classId === (string) $class->id)>
+                                    {{ $class->name }}@if($class->academic_year) ({{ $class->academic_year }})@endif
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="user-semester-filter" class="mb-1.5 block text-[11px] font-semibold text-slate-600">Semester</label>
+                        <select id="user-semester-filter" name="semester_id" class="form-select h-10">
+                            <option value="">Semua semester</option>
+                            @foreach($semesters as $semesterOption)
+                                <option value="{{ $semesterOption->id }}"
+                                        data-academic-year="{{ $semesterOption->academic_year_id }}"
+                                        @selected((string) $selectedSemester?->id === (string) $semesterOption->id)>
+                                    {{ $semesterOption->name }}@if($semesterOption->academicYear) &bull; {{ $semesterOption->academicYear->name }}@endif @if($semesterOption->is_active) (aktif)@endif
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="user-year-filter" class="mb-1.5 block text-[11px] font-semibold text-slate-600">Angkatan</label>
+                        <select id="user-year-filter" name="academic_year_id" class="form-select h-10">
+                            <option value="">Semua angkatan</option>
+                            @foreach($academicYears as $year)
+                                <option value="{{ $year->id }}" @selected((string) $selectedYearId === (string) $year->id)>
+                                    {{ $year->name }}
                                 </option>
                             @endforeach
                         </select>
@@ -68,6 +126,9 @@
                 </div>
                 <button type="submit" class="btn btn-secondary h-10 w-full sm:w-auto sm:self-end">Cari</button>
             </form>
+            @if($role === 'siswa')
+                <p class="mt-2 text-[11px] text-slate-400">Pilih Angkatan untuk melihat siswa lintas tahun ajaran, lalu pilih Semester untuk melihat penempatan kelas pada semester tersebut.</p>
+            @endif
         </div>
     </div>
 
@@ -110,9 +171,8 @@
                         </td>
                         <td class="text-xs text-slate-500">
                             @if($user->isSiswa())
-                                {{ $semester
-                                    ? $user->classEnrollments->pluck('schoolClass.name')->filter()->join(', ')
-                                    : ($user->classes->pluck('name')->join(', ') ?: '—') }}
+                                {{ $user->classEnrollments->pluck('schoolClass.name')->filter()->unique()->join(', ')
+                                    ?: ($user->classes->pluck('name')->join(', ') ?: '—') }}
                             @else
                                 <span class="text-slate-300">—</span>
                             @endif
@@ -169,9 +229,8 @@
     @foreach($users as $user)
         @php
             $isEditedUser = (string) old('edit_user_id') === (string) $user->id;
-            $currentClassId = $semester
-                ? $user->classEnrollments->first()?->class_id
-                : $user->classes->first()?->id;
+            $currentClassId = $user->classEnrollments->first()?->class_id
+                ?? $user->classes->first()?->id;
             $selectedRole = $isEditedUser ? old('role', $user->role) : $user->role;
             $selectedClassId = $isEditedUser ? old('class_id', $currentClassId) : $currentClassId;
             $isActive = $isEditedUser ? (bool) old('is_active') : (bool) $user->is_active;
@@ -330,6 +389,50 @@
             }
         });
     });
+
+    var yearSelect = document.getElementById('user-year-filter');
+    var semesterSelect = document.getElementById('user-semester-filter');
+    var classSelect = document.getElementById('user-class-filter');
+
+    if (yearSelect && semesterSelect && classSelect) {
+        var filterOptionsByYear = function (select) {
+            Array.prototype.forEach.call(select.options, function (option) {
+                if (!option.value) {
+                    return;
+                }
+
+                var matches = !yearSelect.value
+                    || option.getAttribute('data-academic-year') === yearSelect.value;
+
+                option.hidden = !matches;
+                option.disabled = !matches;
+            });
+
+            var selected = select.options[select.selectedIndex];
+            if (selected && selected.value && selected.disabled) {
+                select.value = '';
+            }
+        };
+
+        var syncFilters = function () {
+            filterOptionsByYear(semesterSelect);
+            filterOptionsByYear(classSelect);
+        };
+
+        yearSelect.addEventListener('change', syncFilters);
+
+        semesterSelect.addEventListener('change', function () {
+            var option = semesterSelect.options[semesterSelect.selectedIndex];
+
+            if (option && option.value && option.getAttribute('data-academic-year')) {
+                yearSelect.value = option.getAttribute('data-academic-year');
+            }
+
+            syncFilters();
+        });
+
+        syncFilters();
+    }
 })();
 </script>
 @endsection

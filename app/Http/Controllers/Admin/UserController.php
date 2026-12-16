@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\ClassEnrollment;
 use App\Models\ClassEnrollmentChange;
 use App\Models\SchoolClass;
@@ -23,11 +24,23 @@ class UserController extends Controller
     {
         $role = $request->query('role');
         $search = $request->query('search');
-        $semester = Semester::current();
         $validated = $request->validate([
             'class_id' => ['nullable', 'integer', 'exists:classes,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
+            'academic_year_id' => ['nullable', 'integer', 'exists:academic_years,id'],
         ]);
+
+        $status = in_array($request->query('status'), ['aktif', 'nonaktif'], true) ? $request->query('status') : null;
         $classId = $role === 'siswa' ? ($validated['class_id'] ?? null) : null;
+        $selectedSemester = $role === 'siswa' && ! empty($validated['semester_id'])
+            ? Semester::with('academicYear')->find($validated['semester_id'])
+            : null;
+        $selectedYearId = $role === 'siswa' ? ($validated['academic_year_id'] ?? null) : null;
+
+        if ($selectedSemester) {
+            // Semester selalu berada di satu tahun ajaran, jadi angkatan mengikuti semester terpilih.
+            $selectedYearId = $selectedSemester->academic_year_id;
+        }
 
         $query = User::query();
 
@@ -35,14 +48,34 @@ class UserController extends Controller
             $query->where('role', $role);
         }
 
-        if ($classId) {
-            if ($semester) {
-                $query->whereHas('classEnrollments', fn ($enrollmentQuery) => $enrollmentQuery
-                    ->where('semester_id', $semester->id)
-                    ->where('class_id', $classId));
-            } else {
-                $query->whereHas('classes', fn ($classQuery) => $classQuery->where('classes.id', $classId));
-            }
+        if ($status === 'aktif') {
+            $query->where('is_active', true);
+        } elseif ($status === 'nonaktif') {
+            $query->where('is_active', false);
+        }
+
+        if ($role === 'siswa' && ($classId || $selectedSemester || $selectedYearId)) {
+            $query->where(function ($outer) use ($classId, $selectedSemester, $selectedYearId) {
+                $outer->whereHas('classEnrollments', function ($enrollmentQuery) use ($classId, $selectedSemester, $selectedYearId) {
+                    if ($selectedSemester) {
+                        $enrollmentQuery->where('semester_id', $selectedSemester->id);
+                    }
+
+                    if ($classId) {
+                        $enrollmentQuery->where('class_id', $classId);
+                    }
+
+                    if ($selectedYearId) {
+                        $enrollmentQuery->whereHas('schoolClass', fn ($classQuery) => $classQuery
+                            ->where('academic_year_id', $selectedYearId));
+                    }
+                });
+
+                // Dukung data penempatan lama yang belum memakai semester.
+                if ($classId && ! $selectedSemester && ! $selectedYearId) {
+                    $outer->orWhereHas('classes', fn ($classQuery) => $classQuery->where('classes.id', $classId));
+                }
+            });
         }
 
         if ($search) {
@@ -57,15 +90,47 @@ class UserController extends Controller
 
         $users = $query->with([
             'classes',
-            'classEnrollments' => fn ($enrollmentQuery) => $enrollmentQuery
-                ->when($semester, fn ($builder) => $builder->where('semester_id', $semester->id))
-                ->with('schoolClass'),
+            'classEnrollments' => function ($enrollmentQuery) use ($selectedSemester, $selectedYearId) {
+                $enrollmentQuery->with('schoolClass')->orderByDesc('semester_id');
+
+                if ($selectedSemester) {
+                    $enrollmentQuery->where('semester_id', $selectedSemester->id);
+                } elseif ($selectedYearId) {
+                    $enrollmentQuery->whereHas('schoolClass', fn ($classQuery) => $classQuery
+                        ->where('academic_year_id', $selectedYearId));
+                }
+            },
         ])->latest()->paginate(15)->withQueryString();
-        $classes = SchoolClass::when($semester, fn ($classQuery) => $classQuery->where('academic_year_id', $semester->academic_year_id))
+
+        $currentSemester = Semester::current();
+        $classYearId = $selectedSemester?->academic_year_id ?? $selectedYearId ?? $currentSemester?->academic_year_id;
+
+        $classes = SchoolClass::when($classYearId, fn ($classQuery) => $classQuery->where('academic_year_id', $classYearId))
             ->orderBy('name')
             ->get();
 
-        return view('admin.users.index', compact('users', 'role', 'search', 'classes', 'classId', 'semester'));
+        if ($classes->isEmpty()) {
+            $classes = SchoolClass::orderBy('name')->get();
+        }
+
+        $filterClasses = SchoolClass::orderByDesc('academic_year')->orderBy('name')->get();
+        $semesters = Semester::with('academicYear')->orderByDesc('starts_on')->orderBy('name')->get();
+        $academicYears = AcademicYear::orderByDesc('name')->get();
+
+        return view('admin.users.index', compact(
+            'users',
+            'role',
+            'search',
+            'classes',
+            'filterClasses',
+            'classId',
+            'semesters',
+            'academicYears',
+            'selectedSemester',
+            'selectedYearId',
+            'currentSemester',
+            'status',
+        ));
     }
 
     public function create(): View

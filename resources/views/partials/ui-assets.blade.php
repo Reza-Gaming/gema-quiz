@@ -1027,6 +1027,33 @@
         .edit-user-dialog-card { padding: 1.5rem; }
     }
 
+    /* Switch filter status akun */
+    .status-switch {
+        display: inline-flex;
+        align-items: center;
+        gap: .15rem;
+        padding: .2rem;
+        border: 1px solid #e2e8f0;
+        border-radius: .6rem;
+        background: #f1f5f9;
+    }
+    .status-switch a {
+        border-radius: .45rem;
+        padding: .32rem .7rem;
+        font-size: .7rem;
+        font-weight: 700;
+        line-height: 1.2;
+        color: #475569;
+        transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+    }
+    .status-switch a:hover { background: #e2e8f0; color: #0f172a; }
+    .status-switch a.is-active {
+        background: #17664e;
+        color: #fff;
+        box-shadow: 0 1px 2px rgba(2, 6, 23, .18);
+    }
+    .status-switch a:focus-visible { outline: 2px solid #17664e; outline-offset: 2px; }
+
     /* ─── Responsive reduced motion ─── */
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
