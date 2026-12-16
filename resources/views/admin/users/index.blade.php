@@ -31,6 +31,8 @@
             'academic_year_id' => $role === 'siswa' ? $selectedYearId : null,
             'status' => $status,
         ]);
+        // Tombol "Semua" status harus melepas parameter status agar bisa kembali tanpa filter.
+        $statuslessFilters = array_diff_key($currentFilters, ['status' => true]);
     @endphp
 
     {{-- Filter & search --}}
@@ -58,7 +60,7 @@
         <div class="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
             <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Status akun</p>
             <div class="status-switch" role="group" aria-label="Filter status akun">
-                <a href="{{ route('admin.users.index', $currentFilters) }}"
+                <a href="{{ route('admin.users.index', $statuslessFilters) }}"
                    class="{{ $status === null ? 'is-active' : '' }}"
                    @if($status === null) aria-current="true" @endif>Semua</a>
                 <a href="{{ route('admin.users.index', array_merge($currentFilters, ['status' => 'aktif'])) }}"

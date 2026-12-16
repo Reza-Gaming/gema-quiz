@@ -129,14 +129,17 @@ class AdminUserFilterTest extends TestCase
             ->assertOk()
             ->assertSee('Siswa Aktif Filter')
             ->assertDontSee('Siswa Nonaktif Filter')
-            ->assertSee('status=aktif', false);
+            ->assertSee('status=aktif', false)
+            // Tombol "Semua" harus kembali ke daftar tanpa filter status.
+            ->assertSee('href="'.route('admin.users.index', ['role' => 'siswa']).'"', false);
 
         $this->actingAs($this->admin)
             ->get(route('admin.users.index', ['role' => 'siswa', 'status' => 'nonaktif']))
             ->assertOk()
             ->assertSee('Siswa Nonaktif Filter')
             ->assertDontSee('Siswa Aktif Filter')
-            ->assertSee('status=nonaktif', false);
+            ->assertSee('status=nonaktif', false)
+            ->assertSee('href="'.route('admin.users.index', ['role' => 'siswa']).'"', false);
     }
 
     public function test_admin_can_filter_students_by_semester(): void
