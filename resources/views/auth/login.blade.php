@@ -164,8 +164,8 @@
             <!-- Hero Content Slides (Auto-slide terus menerus) -->
             <div class="relative z-10 my-auto py-12">
                 @foreach($bannerList as $index => $b)
-                    <div x-show="isCurrentSlide" data-slide-index="{{ $index }}"
-                         x-cloak
+                    <div x-show="isCurrentSlide" data-slide-index="{{ $loop->index }}"
+                         @unless($loop->first) x-cloak @endunless
                          x-transition:enter="transition ease-out duration-700 delay-100"
                          x-transition:enter-start="opacity-0 translate-y-4"
                          x-transition:enter-end="opacity-100 translate-y-0"
@@ -235,10 +235,10 @@
                 @if($bannerList->count() > 1)
                     <div class="flex items-center gap-2">
                         @foreach($bannerList as $index => $b)
-                            <button type="button" @click="selectSlide" data-slide-index="{{ $index }}"
-                                class="h-2.5 rounded-full transition-all duration-500"
+                            <button type="button" @click="selectSlide" data-slide-index="{{ $loop->index }}"
+                                class="h-2.5 rounded-full transition-all duration-500 {{ $loop->first ? 'w-8 bg-lime-300' : 'w-2.5 bg-white/30 hover:bg-white/60' }}"
                                 :class="slideDotClass"
-                                aria-label="Slide {{ $index + 1 }}"></button>
+                                aria-label="Slide {{ $loop->iteration }}"></button>
                         @endforeach
                     </div>
                 @else
